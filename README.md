@@ -7,8 +7,6 @@ The extension currently has two display modes:
 - Off
 - Statbug
 
-Scorebug mode has been removed.
-
 ## Features
 
 ### Statbug Overlay
@@ -140,6 +138,21 @@ Statbug uses NBA's public live data JSON endpoints. It first tries NBA's CDN, th
 | `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/liveData/...` | Fallback live data source        |
 
 The background service worker polls live game data every 5 seconds, stores a short delay buffer, and sends updates only to the selected overlay tab.
+
+## Permissions
+
+Statbug requests these Chrome permissions:
+
+| Permission              | Why it is needed                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `storage`               | Saves selected game, display mode, TV delay, and selected target tab locally.                                       |
+| `tabs`                  | Finds the active tab chosen by the user and sends the overlay only to that tab.                                     |
+| `declarativeNetRequest` | Adjusts NBA data requests so the public NBA endpoints respond reliably from an extension context.                   |
+| `<all_urls>`            | Allows Statbug to draw its overlay on the normal web page selected by the user, such as a streaming or sports site. |
+
+Statbug does not collect analytics, sell user data, or profile browsing activity.
+
+See [PRIVACY.md](./PRIVACY.md) for the full privacy policy.
 
 ## Release
 

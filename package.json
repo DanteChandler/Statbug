@@ -2,8 +2,9 @@
   "name": "statbug",
   "displayName": "Statbug",
   "version": "0.2.2",
-  "description": "",
-  "author": "Plasmo Corp. <foss@plasmo.com>",
+  "description": "Overlay live NBA player stats on the web page you choose.",
+  "author": "Dante Chandler",
+  "homepage": "https://github.com/DanteChandler/Statbug",
   "scripts": {
     "dev": "plasmo dev",
     "build": "plasmo build",
@@ -33,7 +34,7 @@
       "<all_urls>"
     ],
     "content_security_policy": {
-      "extension_pages": "script-src 'self'; object-src 'self'; connect-src *"
+      "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com"
     }
   }
 }
