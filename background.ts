@@ -1,5 +1,6 @@
 let CURRENT_GAME_ID = ""
 let latencyDelayMs = 0
+let overlayTargetTabId: number | null = null
 // Buffer to store historical API responses so we can artificially delay the broadcast
 let dataBuffer: { timestamp: number; payload: any }[] = []
 
@@ -108,12 +109,32 @@ const playByPlayUrls = (gameId: string) => [
 
 // Attempt to load saved preferences (game ID and sync delay) when the extension boots up
 try {
-  chrome.storage.local.get(["selectedGameId", "delaySeconds"], (result) => {
-    if (result.selectedGameId) CURRENT_GAME_ID = result.selectedGameId
-    if (result.delaySeconds) latencyDelayMs = result.delaySeconds * 1000
-  })
+  chrome.storage.local.get(
+    ["selectedGameId", "delaySeconds", "overlayTargetTabId"],
+    (result) => {
+      if (result.selectedGameId) CURRENT_GAME_ID = result.selectedGameId
+      if (result.delaySeconds) latencyDelayMs = result.delaySeconds * 1000
+      if (typeof result.overlayTargetTabId === "number") {
+        overlayTargetTabId = result.overlayTargetTabId
+      }
+    }
+  )
 } catch (e) {
   console.warn("Storage API not available on boot", e)
+}
+
+const sendModeToTab = (tabId: number, mode: string) => {
+  chrome.tabs
+    .sendMessage(tabId, { type: "SET_DISPLAY_MODE", mode })
+    .catch(() => {})
+}
+
+const clearOtherTabs = (targetTabId: number | null) => {
+  chrome.tabs.query({ url: "<all_urls>" }, (tabs) => {
+    for (const tab of tabs) {
+      if (tab.id && tab.id !== targetTabId) sendModeToTab(tab.id, "off")
+    }
+  })
 }
 
 // Listen for messages coming from the popup or content scripts
@@ -128,14 +149,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.storage.local.set({ delaySeconds: msg.seconds })
   }
   if (msg.type === "SET_DISPLAY_MODE") {
-    chrome.tabs.query({ url: "<all_urls>" }, (tabs) => {
-      for (const tab of tabs) {
-        if (tab.id)
-          chrome.tabs
-            .sendMessage(tab.id, { type: "SET_DISPLAY_MODE", mode: msg.mode })
-            .catch(() => {})
-      }
-    })
+    const targetTabId =
+      typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
+
+    if (targetTabId) {
+      overlayTargetTabId = msg.mode === "off" ? null : targetTabId
+      chrome.storage.local.set({ overlayTargetTabId })
+      clearOtherTabs(targetTabId)
+      sendModeToTab(targetTabId, msg.mode)
+    } else {
+      clearOtherTabs(null)
+      overlayTargetTabId = null
+      chrome.storage.local.set({ overlayTargetTabId: null })
+    }
   }
 
   // Keep schedule fetches in the background worker so host permissions apply.
@@ -309,12 +335,12 @@ setInterval(() => {
       closestPayload = item.payload
     }
   }
-  chrome.tabs.query({ url: "*://*.nba.com/*" }, (tabs) => {
-    for (const tab of tabs) {
-      if (tab.id)
-        chrome.tabs.sendMessage(tab.id, closestPayload).catch(() => {})
-    }
-  })
+  if (overlayTargetTabId) {
+    chrome.tabs.sendMessage(overlayTargetTabId, closestPayload).catch(() => {
+      overlayTargetTabId = null
+      chrome.storage.local.set({ overlayTargetTabId: null })
+    })
+  }
 }, 1000)
 
 fetchGameData()

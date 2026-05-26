@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react"
 
-// The three display modes available to the user
-type DisplayMode = "off" | "scorebug" | "statbug"
+type DisplayMode = "off" | "statbug"
+
+const normalizeDisplayMode = (mode: unknown): DisplayMode => {
+  return mode === "off" || mode === "statbug" ? mode : "statbug"
+}
 
 const SCOREBOARD_URL =
   "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
@@ -40,7 +43,7 @@ export default function GameSelectorPopup() {
   const [errorMsg, setErrorMsg] = useState<string>("")
   const [latencySeconds, setLatencySeconds] = useState<number>(0)
   const [latencySaved, setLatencySaved] = useState(false)
-  const [displayMode, setDisplayMode] = useState<DisplayMode>("scorebug")
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
 
   useEffect(() => {
     const loadSchedule = (data: any) => {
@@ -98,7 +101,13 @@ export default function GameSelectorPopup() {
           (result) => {
             if (result.selectedGameId) setSelectedGame(result.selectedGameId)
             if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
-            if (result.displayMode) setDisplayMode(result.displayMode)
+            if (result.displayMode) {
+              const mode = normalizeDisplayMode(result.displayMode)
+              setDisplayMode(mode)
+              if (mode !== result.displayMode) {
+                chrome.storage.local.set({ displayMode: mode })
+              }
+            }
           }
         )
       }
@@ -106,6 +115,15 @@ export default function GameSelectorPopup() {
       console.warn("Storage API not available", err)
     }
   }, [])
+
+  const getActiveTabId = async () => {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true
+    })
+
+    return tab?.id
+  }
 
   const handleSelectGame = (gameId: string) => {
     setSelectedGame(gameId)
@@ -131,15 +149,15 @@ export default function GameSelectorPopup() {
     setDisplayMode(mode)
     if (chrome?.storage?.local) chrome.storage.local.set({ displayMode: mode })
     if (chrome?.runtime?.sendMessage)
-      chrome.runtime
-        .sendMessage({ type: "SET_DISPLAY_MODE", mode })
+      getActiveTabId()
+        .then((tabId) =>
+          chrome.runtime.sendMessage({ type: "SET_DISPLAY_MODE", mode, tabId })
+        )
         .catch(() => {})
   }
 
   const modeButtons: { label: string; value: DisplayMode }[] = [
     { label: "Off", value: "off" },
-    { label: "Scorebug", value: "scorebug" },
-    // Renamed from "Player Stats" to "Statbug"
     { label: "Statbug", value: "statbug" }
   ]
 

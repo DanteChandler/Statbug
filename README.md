@@ -1,117 +1,146 @@
-# 🏀 Statbug: Real-Time NBA Overlay
+# Statbug
 
-**Never take your eyes off the game.** Statbug is a Chrome extension that injects a broadcast-quality, real-time scorebug and live player stats directly into NBA.com.
+Statbug is a Chrome extension that overlays live NBA player stats on top of the web page you choose, such as a streaming tab or sports page. It is built with Plasmo and React.
 
-Whether you're tracking your fantasy team or just want deeper insights without opening a second tab, Statbug brings the box score to your screen without interrupting the action. Built with [Plasmo](https://docs.plasmo.com/) and React.
+The extension currently has two display modes:
 
----
+- Off
+- Statbug
 
-## ✨ Key Features
+Scorebug mode has been removed.
 
-### 📺 Scorebug Mode
-A sleek bottom-screen broadcast bar showing:
-- Live scores with team colours and logos
-- Smooth running game clock (interpolated between API updates)
-- Quarter indicator and FINAL state
-- Timeout dots and bonus/foul status per team
-- Live play-by-play ticker at the bottom
+## Features
 
-### 📊 Statbug Mode
-A fully interactive top-screen roster bar showing all 10 players currently on the court. For each player:
-- Headshot, name, jersey number and position
-- Live points, rebounds, assists and personal fouls
-- Foul danger indicators (yellow at 4, red at 5)
-- Click any player to expand their full box score: FG, 3PT, FT, OREB, STL, BLK, TO, +/-
+### Statbug Overlay
 
-The bottom strip shows:
-- Away and home team tabs with foul count/bonus status and timeout dots
-- Click either tab to slide down a full team stats drawer (FG%, 3P%, FT%, REB, AST, TOV, STL, BLK, PITP, fast break points, second chance points, bench points and more)
-- Both team drawers can be open simultaneously, and close together when clicking outside
-- Live play-by-play in the centre with the game clock timestamp for each play
+Statbug shows a top-screen roster bar with the 10 players currently on the court.
 
-### ⏱️ TV Delay Sync
-Live API data is often ahead of your stream. Set a custom delay in seconds from the popup to perfectly sync the overlay with your broadcast and avoid spoilers.
+For each player, it shows:
 
-### ⚡ Live Scoring Animations
-When a player scores, their card lights up with a gold glow, their points pulse green, and their team's score animates
+- Headshot
+- Name
+- Jersey number and position
+- Points, rebounds, assists, and personal fouls
+- Foul danger states
+- Click-to-expand full player stats: minutes, FG, 3PT, FT, OREB, STL, BLK, TO, and plus/minus
 
-### 🎯 Zero Clutter
-Only runs on `nba.com`. Toggle between Off, Scorebug, and Statbug instantly from the extension popup. Your last mode is saved between sessions.
+The bottom strip includes:
 
----
+- Away and home team tabs
+- Timeout dots
+- Foul/bonus status
+- Live play-by-play
+- Expandable team stats drawers
 
-## 🛠️ Developer Setup
+### Any-Site Overlay Targeting
+
+The content script is available on regular web pages, and the popup targets the active tab when Statbug is enabled. That means you can open a streaming site, sports site, or other normal web page, click the extension icon from that tab, and enable Statbug there.
+
+Only the selected target tab receives live overlay updates. Other open tabs are turned off so split-screen browsing does not show duplicate overlays.
+
+Chrome does not allow extensions to inject into every page type. Pages such as `chrome://`, Chrome Web Store, extension pages, and some browser-controlled pages cannot host the overlay.
+
+### Compact Layout
+
+Statbug switches to a compact vertical card layout on narrower windows. Compact mode uses fluid sizing so player names, stat numbers, labels, badges, headshots, and expanded stat drawers scale with the window width.
+
+This is intended for split-screen viewing.
+
+### Animations
+
+- Scoring highlights the player/team.
+- Rebounds flash purple.
+- Assists flash blue.
+- Blocks, steals, turnovers, and foul-danger events temporarily rotate into the fourth stat slot.
+
+### TV Delay Sync
+
+The popup includes a TV delay setting. Set the number of seconds your stream is behind live action, and Statbug will delay displayed data to better match your broadcast.
+
+## Developer Setup
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v18 or higher
-- [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
+
+- Node.js v18 or higher
+- npm
 - Google Chrome
 
-### 1. Clone the repo
-```bash
-git clone https://github.com/D4nte30/nba-scorebug.git
-cd nba-scorebug
-```
+### Install
 
-### 2. Install dependencies
 ```bash
+git clone https://github.com/DanteChandler/Statbug.git
+cd Statbug
 npm install
-# or
-pnpm install
 ```
 
-### 3. Run in development mode
+### Development Build
+
 ```bash
 npm run dev
 ```
-This starts a live-reloading dev build. Plasmo outputs to `build/chrome-mv3-dev`.
 
-### 4. Load the extension in Chrome
-1. Go to `chrome://extensions`
-2. Enable **Developer mode** (top right)
-3. Click **Load unpacked**
-4. Select the `build/chrome-mv3-dev` folder
+Plasmo outputs the development extension to:
 
-### 5. Build for production
+```text
+build/chrome-mv3-dev
+```
+
+Load it in Chrome:
+
+1. Open `chrome://extensions`
+2. Enable Developer mode
+3. Click Load unpacked
+4. Select `build/chrome-mv3-dev`
+
+### Production Build
+
 ```bash
 npm run build
 ```
-Output goes to `build/chrome-mv3-prod`.
 
----
+Plasmo outputs the production extension to:
 
-## 📖 How to Use
-
-1. Go to [nba.com](https://nba.com) during a live game
-2. Click the Statbug icon in your Chrome toolbar
-3. Select a game from the popup
-4. Choose your display mode - **Scorebug** or **Statbug**
-5. Set your TV delay if your stream is behind (optional)
-6. Watch the overlay appear on the page automatically
-
----
-
-## 🗂️ Project Structure
-
+```text
+build/chrome-mv3-prod
 ```
+
+## How To Use
+
+1. Open the website where you want Statbug to appear.
+2. Click the Statbug extension icon while that tab is active.
+3. Select an NBA game from the popup.
+4. Choose Statbug.
+5. Set TV delay if needed.
+6. Click players in the Statbug bar to expand their full stats.
+7. Click team tabs to expand team stats.
+
+To move Statbug to a different tab, open the popup from that tab and choose Statbug again.
+
+## Project Structure
+
+```text
 nba-scorebug/
-├── content.tsx       # The overlay UI injected into NBA.com (React)
-├── background.ts     # Service worker - fetches NBA API data and broadcasts it
-├── popup.tsx         # Extension popup - game selector, mode toggle, delay setting
-├── assets/           # Extension icons
-└── package.json
+├── background.ts      # Service worker: data fetching, tab targeting, delay buffer
+├── content.tsx        # Statbug overlay UI injected into web pages
+├── popup.tsx          # Extension popup: game selector, mode toggle, delay setting
+├── assets/            # Extension icons
+├── package.json
+└── tsconfig.json
 ```
 
----
+## Data Sources
 
-## 📡 Data Sources
+Statbug uses NBA's public live data JSON endpoints. It first tries NBA's CDN, then falls back to NBA's mediaops S3 source if the CDN rejects extension-origin requests.
 
-All data is pulled from NBA's official public CDN - no third-party APIs, no keys required:
+| Endpoint                                                              | Used for                         |
+| --------------------------------------------------------------------- | -------------------------------- |
+| `cdn.nba.com/.../todaysScoreboard_00.json`                            | Today's game list                |
+| `cdn.nba.com/.../boxscore_{gameId}.json`                              | Live scores, player stats, clock |
+| `cdn.nba.com/.../playbyplay_{gameId}.json`                            | Live play descriptions           |
+| `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/liveData/...` | Fallback live data source        |
 
-| Endpoint | Used for |
-|---|---|
-| `cdn.nba.com/.../todaysScoreboard_00.json` | Today's game list |
-| `cdn.nba.com/.../boxscore_{gameId}.json` | Live scores, player stats, clock |
-| `cdn.nba.com/.../playbyplay_{gameId}.json` | Live play descriptions |
+The background service worker polls live game data every 5 seconds, stores a short delay buffer, and sends updates only to the selected overlay tab.
 
-The background script polls every 5 seconds and broadcasts to all open NBA.com tabs, with a configurable delay buffer for TV sync.
+## Release
+
+Current version: `0.2.2`
