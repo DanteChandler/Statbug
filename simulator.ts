@@ -1,0 +1,547 @@
+// Offline NBA Game Simulator (LAL vs. BOS) for Developer Testing
+// Simulates live game ticks with scoring, rebounds, assists, steals, blocks, and foul trouble.
+
+export interface SimPlayer {
+  id: string
+  name: string
+  number: string
+  position: string
+  pts: number
+  reb: number
+  ast: number
+  fouls: number
+  min: string
+  fgm: number
+  fga: number
+  tpm: number
+  tpa: number
+  ftm: number
+  fta: number
+  oreb: number
+  stl: number
+  blk: number
+  tov: number
+  plusMinus: number
+}
+
+const createInitialLalPlayers = (): SimPlayer[] => [
+  {
+    id: "2544",
+    name: "L. James",
+    number: "23",
+    position: "F",
+    pts: 28,
+    reb: 8,
+    ast: 7,
+    fouls: 2,
+    min: "34",
+    fgm: 10,
+    fga: 19,
+    tpm: 2,
+    tpa: 6,
+    ftm: 6,
+    fta: 7,
+    oreb: 1,
+    stl: 1,
+    blk: 1,
+    tov: 3,
+    plusMinus: 4
+  },
+  {
+    id: "203076",
+    name: "A. Davis",
+    number: "3",
+    position: "C",
+    pts: 24,
+    reb: 12,
+    ast: 2,
+    fouls: 3,
+    min: "35",
+    fgm: 9,
+    fga: 17,
+    tpm: 0,
+    tpa: 1,
+    ftm: 6,
+    fta: 8,
+    oreb: 4,
+    stl: 1,
+    blk: 2,
+    tov: 1,
+    plusMinus: 2
+  },
+  {
+    id: "1630559",
+    name: "A. Reaves",
+    number: "15",
+    position: "G",
+    pts: 16,
+    reb: 4,
+    ast: 5,
+    fouls: 1,
+    min: "31",
+    fgm: 5,
+    fga: 11,
+    tpm: 2,
+    tpa: 5,
+    ftm: 4,
+    fta: 4,
+    oreb: 0,
+    stl: 0,
+    blk: 0,
+    tov: 2,
+    plusMinus: -1
+  },
+  {
+    id: "1626156",
+    name: "D. Russell",
+    number: "1",
+    position: "G",
+    pts: 14,
+    reb: 2,
+    ast: 6,
+    fouls: 2,
+    min: "28",
+    fgm: 5,
+    fga: 12,
+    tpm: 3,
+    tpa: 7,
+    ftm: 1,
+    fta: 2,
+    oreb: 0,
+    stl: 1,
+    blk: 0,
+    tov: 3,
+    plusMinus: 1
+  },
+  {
+    id: "1629060",
+    name: "R. Hachimura",
+    number: "28",
+    position: "F",
+    pts: 10,
+    reb: 5,
+    ast: 1,
+    fouls: 2,
+    min: "26",
+    fgm: 4,
+    fga: 8,
+    tpm: 2,
+    tpa: 4,
+    ftm: 0,
+    fta: 0,
+    oreb: 1,
+    stl: 0,
+    blk: 0,
+    tov: 1,
+    plusMinus: -3
+  }
+]
+
+const createInitialBosPlayers = (): SimPlayer[] => [
+  {
+    id: "1628369",
+    name: "J. Tatum",
+    number: "0",
+    position: "F",
+    pts: 29,
+    reb: 9,
+    ast: 6,
+    fouls: 2,
+    min: "36",
+    fgm: 10,
+    fga: 22,
+    tpm: 4,
+    tpa: 10,
+    ftm: 5,
+    fta: 6,
+    oreb: 1,
+    stl: 1,
+    blk: 1,
+    tov: 2,
+    plusMinus: 5
+  },
+  {
+    id: "1627759",
+    name: "J. Brown",
+    number: "7",
+    position: "G-F",
+    pts: 25,
+    reb: 6,
+    ast: 3,
+    fouls: 3,
+    min: "34",
+    fgm: 9,
+    fga: 18,
+    tpm: 3,
+    tpa: 7,
+    ftm: 4,
+    fta: 5,
+    oreb: 1,
+    stl: 1,
+    blk: 0,
+    tov: 2,
+    plusMinus: 3
+  },
+  {
+    id: "201950",
+    name: "J. Holiday",
+    number: "4",
+    position: "G",
+    pts: 13,
+    reb: 5,
+    ast: 6,
+    fouls: 2,
+    min: "32",
+    fgm: 5,
+    fga: 10,
+    tpm: 2,
+    tpa: 5,
+    ftm: 1,
+    fta: 2,
+    oreb: 1,
+    stl: 2,
+    blk: 1,
+    tov: 1,
+    plusMinus: 4
+  },
+  {
+    id: "1628401",
+    name: "D. White",
+    number: "9",
+    position: "G",
+    pts: 15,
+    reb: 3,
+    ast: 5,
+    fouls: 1,
+    min: "33",
+    fgm: 5,
+    fga: 11,
+    tpm: 3,
+    tpa: 7,
+    ftm: 2,
+    fta: 2,
+    oreb: 0,
+    stl: 1,
+    blk: 2,
+    tov: 1,
+    plusMinus: 2
+  },
+  {
+    id: "204001",
+    name: "K. Porzingis",
+    number: "8",
+    position: "C-F",
+    pts: 18,
+    reb: 7,
+    ast: 1,
+    fouls: 3,
+    min: "29",
+    fgm: 7,
+    fga: 14,
+    tpm: 2,
+    tpa: 6,
+    ftm: 2,
+    fta: 2,
+    oreb: 2,
+    stl: 0,
+    blk: 2,
+    tov: 0,
+    plusMinus: 2
+  }
+]
+
+const buildTeamStats = (players: SimPlayer[], teamFouls: number) => {
+  const fgm = players.reduce((s, p) => s + p.fgm, 0)
+  const fga = players.reduce((s, p) => s + p.fga, 0)
+  const tpm = players.reduce((s, p) => s + p.tpm, 0)
+  const tpa = players.reduce((s, p) => s + p.tpa, 0)
+  const ftm = players.reduce((s, p) => s + p.ftm, 0)
+  const fta = players.reduce((s, p) => s + p.fta, 0)
+  const reb = players.reduce((s, p) => s + p.reb, 0)
+  const oreb = players.reduce((s, p) => s + p.oreb, 0)
+  const ast = players.reduce((s, p) => s + p.ast, 0)
+  const tov = players.reduce((s, p) => s + p.tov, 0)
+  const stl = players.reduce((s, p) => s + p.stl, 0)
+  const blk = players.reduce((s, p) => s + p.blk, 0)
+
+  return {
+    fgm,
+    fga,
+    fgPct: fga > 0 ? `${((fgm / fga) * 100).toFixed(1)}%` : "-",
+    tpm,
+    tpa,
+    tpPct: tpa > 0 ? `${((tpm / tpa) * 100).toFixed(1)}%` : "-",
+    ftm,
+    fta,
+    ftPct: fta > 0 ? `${((ftm / fta) * 100).toFixed(1)}%` : "-",
+    reb,
+    oreb,
+    dreb: reb - oreb,
+    ast,
+    tov,
+    stl,
+    blk,
+    pitp: 44,
+    fastBreak: 14,
+    secondChance: 12,
+    benchPts: 22,
+    foulsTeam: teamFouls
+  }
+}
+
+export class GameSimulator {
+  private tickIndex = 0
+  private lalPlayers = createInitialLalPlayers()
+  private bosPlayers = createInitialBosPlayers()
+  private lalScore = 102
+  private bosScore = 104
+  private lalFouls = 3
+  private bosFouls = 3
+  private timer: ReturnType<typeof setInterval> | null = null
+  private active = false
+
+  public isRunning(): boolean {
+    return this.active
+  }
+
+  public start(onTick: (payload: any) => void): void {
+    this.stop()
+    this.active = true
+    this.resetState()
+
+    // Send immediate first tick
+    onTick(this.generatePayload())
+
+    this.timer = setInterval(() => {
+      this.tickIndex = (this.tickIndex + 1) % 11
+      this.applyStep(this.tickIndex)
+      onTick(this.generatePayload())
+    }, 3500)
+  }
+
+  public stop(): void {
+    this.active = false
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+  }
+
+  private resetState(): void {
+    this.tickIndex = 0
+    this.lalPlayers = createInitialLalPlayers()
+    this.bosPlayers = createInitialBosPlayers()
+    this.lalScore = 102
+    this.bosScore = 104
+    this.lalFouls = 3
+    this.bosFouls = 3
+  }
+
+  private applyStep(step: number): void {
+    const lal = (id: string) => this.lalPlayers.find((p) => p.id === id)!
+    const bos = (id: string) => this.bosPlayers.find((p) => p.id === id)!
+
+    switch (step) {
+      case 0:
+        this.resetState()
+        break
+
+      // Step 1: LeBron 3PT (Scoring animation)
+      case 1: {
+        const p = lal("2544")
+        p.pts += 3
+        p.tpm += 1
+        p.tpa += 1
+        p.fgm += 1
+        p.fga += 1
+        this.lalScore += 3
+        break
+      }
+
+      // Step 2: Anthony Davis defensive rebound (Purple flash)
+      case 2: {
+        const p = lal("203076")
+        p.reb += 1
+        break
+      }
+
+      // Step 3: Austin Reaves assist -> Anthony Davis dunk (Blue assist + green scorer)
+      case 3: {
+        const reaves = lal("1630559")
+        const davis = lal("203076")
+        reaves.ast += 1
+        davis.pts += 2
+        davis.fgm += 1
+        davis.fga += 1
+        this.lalScore += 2
+        break
+      }
+
+      // Step 4: Derrick White steal and fastbreak (Steal 4th stat + scoring)
+      case 4: {
+        const white = bos("1628401")
+        white.stl += 1
+        white.pts += 2
+        white.fgm += 1
+        white.fga += 1
+        this.bosScore += 2
+        break
+      }
+
+      // Step 5: Rui Hachimura foul (Team foul bump + bonus)
+      case 5: {
+        const rui = lal("1629060")
+        rui.fouls += 1
+        this.lalFouls += 1
+        break
+      }
+
+      // Step 6: Jaylen Brown 2 FTs (Scorer flash)
+      case 6: {
+        const brown = bos("1627759")
+        brown.pts += 2
+        brown.ftm += 2
+        brown.fta += 2
+        this.bosScore += 2
+        break
+      }
+
+      // Step 7: Kristaps Porzingis block (Block in 4th stat slot)
+      case 7: {
+        const kp = bos("204001")
+        kp.blk += 1
+        break
+      }
+
+      // Step 8: Jrue Holiday rebound + assist -> Tatum corner 3PT
+      case 8: {
+        const holiday = bos("201950")
+        const tatum = bos("1628369")
+        holiday.reb += 1
+        holiday.ast += 1
+        tatum.pts += 3
+        tatum.tpm += 1
+        tatum.tpa += 1
+        tatum.fgm += 1
+        tatum.fga += 1
+        this.bosScore += 3
+        break
+      }
+
+      // Step 9: Jaylen Brown 4th foul (Triggers FOUL DANGER alert)
+      case 9: {
+        const brown = bos("1627759")
+        brown.fouls = 4 // Foul danger state!
+        this.bosFouls += 1
+        break
+      }
+
+      // Step 10: LeBron James makes 2 free throws
+      case 10: {
+        const lebron = lal("2544")
+        lebron.pts += 2
+        lebron.ftm += 2
+        lebron.fta += 2
+        this.lalScore += 2
+        break
+      }
+    }
+  }
+
+  public generatePayload(): any {
+    const clockInfo = this.getClockAndPlay(this.tickIndex)
+
+    return {
+      type: "UPDATE_BOXSCORE",
+      clock: clockInfo.clock,
+      period: 4,
+      gameStatus: 2,
+      latestPlay: clockInfo.play,
+      latestPlayClock: clockInfo.clock,
+      latestPlayPeriod: 4,
+      awayTeam: {
+        score: this.lalScore,
+        tricode: "LAL",
+        name: "Lakers",
+        timeouts: 3,
+        fouls: this.lalFouls,
+        inBonus: this.lalFouls >= 5,
+        onCourt: this.lalPlayers.map((p) => ({ ...p })),
+        teamStats: buildTeamStats(this.lalPlayers, this.lalFouls)
+      },
+      homeTeam: {
+        score: this.bosScore,
+        tricode: "BOS",
+        name: "Celtics",
+        timeouts: 2,
+        fouls: this.bosFouls,
+        inBonus: this.bosFouls >= 5,
+        onCourt: this.bosPlayers.map((p) => ({ ...p })),
+        teamStats: buildTeamStats(this.bosPlayers, this.bosFouls)
+      }
+    }
+  }
+
+  private getClockAndPlay(step: number): { clock: string; play: string } {
+    switch (step) {
+      case 1:
+        return {
+          clock: "PT02M38.00S",
+          play: "L. James makes 26' 3PT pullup jump shot (31 PTS)"
+        }
+      case 2:
+        return {
+          clock: "PT02M24.00S",
+          play: "A. Davis defensive rebound (13 REB)"
+        }
+      case 3:
+        return {
+          clock: "PT02M15.00S",
+          play: "A. Davis 2' cutting alley-oop dunk, assist by A. Reaves (6 AST)"
+        }
+      case 4:
+        return {
+          clock: "PT02M01.00S",
+          play: "D. White steals ball from D. Russell, converts fastbreak layup (17 PTS)"
+        }
+      case 5:
+        return {
+          clock: "PT01M48.00S",
+          play: "R. Hachimura shooting foul on J. Brown"
+        }
+      case 6:
+        return {
+          clock: "PT01M48.00S",
+          play: "J. Brown makes free throw 2 of 2 (27 PTS)"
+        }
+      case 7:
+        return {
+          clock: "PT01M32.00S",
+          play: "K. Porzingis blocks D. Russell 12' driving floating jump shot"
+        }
+      case 8:
+        return {
+          clock: "PT01M18.00S",
+          play: "J. Tatum makes 24' 3PT jump shot from corner, assist by J. Holiday (7 AST)"
+        }
+      case 9:
+        return {
+          clock: "PT01M04.00S",
+          play: "J. Brown personal foul (4th personal foul - foul trouble!)"
+        }
+      case 10:
+        return {
+          clock: "PT01M04.00S",
+          play: "L. James makes free throw 2 of 2 (33 PTS)"
+        }
+      default:
+        return {
+          clock: "PT02M45.00S",
+          play: "4th Quarter - 2:45 remaining (LAL vs. BOS Live Simulation)"
+        }
+    }
+  }
+}
+
+export const simulator = new GameSimulator()
+

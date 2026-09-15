@@ -120,7 +120,8 @@ To move Statbug to a different tab, open the popup from that tab and choose Stat
 nba-scorebug/
 ├── background.ts      # Service worker: data fetching, tab targeting, delay buffer
 ├── content.tsx        # Statbug overlay UI injected into web pages
-├── popup.tsx          # Extension popup: game selector, mode toggle, delay setting
+├── popup.tsx          # Extension popup: game selector, mode toggle, schedule calendar
+├── simulator.ts       # Offline live game simulation engine (developer testing)
 ├── assets/            # Extension icons
 ├── package.json
 └── tsconfig.json

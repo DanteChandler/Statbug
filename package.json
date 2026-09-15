@@ -1,7 +1,7 @@
 {
   "name": "statbug",
   "displayName": "Statbug",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Overlay live NBA player stats on the web page you choose.",
   "author": "Dante Chandler",
   "homepage": "https://github.com/DanteChandler/Statbug",

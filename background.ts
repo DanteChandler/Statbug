@@ -1,3 +1,5 @@
+import { simulator } from "./simulator"
+
 let CURRENT_GAME_ID = ""
 let latencyDelayMs = 0
 let overlayTargetTabId: number | null = null
@@ -107,6 +109,29 @@ const playByPlayUrls = (gameId: string) => [
   `${NBA_S3_BASE}/playbyplay/playbyplay_${gameId}.json`
 ]
 
+const leagueScheduleUrls = () => [
+  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
+  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
+]
+
+const parseLeagueScheduleCounts = (data: any): Record<string, number> => {
+  const counts: Record<string, number> = {}
+  const gameDates = data?.leagueSchedule?.gameDates || []
+  for (const gd of gameDates) {
+    const rawDate = gd?.gameDate || ""
+    const parts = rawDate.split(" ")[0].split("/")
+    if (parts.length === 3) {
+      const year = parts[2]
+      const month = parts[0].padStart(2, "0")
+      const day = parts[1].padStart(2, "0")
+      const key = `${year}-${month}-${day}`
+      const numGames = Array.isArray(gd.games) ? gd.games.length : 0
+      counts[key] = numGames
+    }
+  }
+  return counts
+}
+
 // Attempt to load saved preferences (game ID and sync delay) when the extension boots up
 try {
   chrome.storage.local.get(
@@ -149,6 +174,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.storage.local.set({ delaySeconds: msg.seconds })
   }
   if (msg.type === "SET_DISPLAY_MODE") {
+    if (msg.mode === "off") {
+      simulator.stop()
+    }
     const targetTabId =
       typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
 
@@ -176,6 +204,61 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       })
 
     return true // Required to keep the channel open for the async response
+  }
+
+  if (msg.type === "FETCH_LEAGUE_SCHEDULE") {
+    fetchJsonFromCandidates(leagueScheduleUrls())
+      .then((data) => {
+        const counts = parseLeagueScheduleCounts(data)
+        const now = Date.now()
+        chrome.storage.local.set({
+          leagueScheduleCounts: counts,
+          leagueScheduleFetchedAt: now
+        })
+        sendResponse({ success: true, counts })
+      })
+      .catch((err) => {
+        console.error("Background League Schedule Error:", err)
+        sendResponse({ success: false, error: err.message })
+      })
+
+    return true
+  }
+
+  // --- Developer Simulation Mode (LAL vs. BOS) ---
+  if (msg.type === "START_SIMULATION") {
+    const targetTabId =
+      typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
+
+    if (targetTabId) {
+      overlayTargetTabId = targetTabId
+      chrome.storage.local.set({ overlayTargetTabId, displayMode: "statbug" })
+      clearOtherTabs(targetTabId)
+      sendModeToTab(targetTabId, "statbug")
+    }
+
+    simulator.start((payload) => {
+      if (overlayTargetTabId) {
+        chrome.tabs.sendMessage(overlayTargetTabId, payload).catch(() => {
+          overlayTargetTabId = null
+          chrome.storage.local.set({ overlayTargetTabId: null })
+        })
+      }
+    })
+
+    sendResponse({ success: true, running: true })
+    return true
+  }
+
+  if (msg.type === "STOP_SIMULATION") {
+    simulator.stop()
+    sendResponse({ success: true, running: false })
+    return true
+  }
+
+  if (msg.type === "GET_SIMULATION_STATUS") {
+    sendResponse({ running: simulator.isRunning() })
+    return true
   }
 })
 
@@ -244,7 +327,7 @@ const getTeamStats = (team: any) => ({
 
 // Main function to pull live data from NBA's static CDN
 const fetchGameData = async () => {
-  if (!CURRENT_GAME_ID) return
+  if (simulator.isRunning() || !CURRENT_GAME_ID) return
 
   try {
     const boxData = await fetchJsonFromCandidates(boxscoreUrls(CURRENT_GAME_ID))
@@ -324,6 +407,7 @@ const fetchGameData = async () => {
 
 // Broadcaster: runs every second, applies the user's latency delay
 setInterval(() => {
+  if (simulator.isRunning()) return
   if (dataBuffer.length === 0) return
   const targetTime = Date.now() - latencyDelayMs
   let closestPayload = dataBuffer[0].payload
