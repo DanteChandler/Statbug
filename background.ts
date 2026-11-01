@@ -1,4 +1,16 @@
+import {
+  ESPN_TEAM_ID_TO_NBA_TRICODE,
+  EspnFetchError,
+  fetchEspnRoster
+} from "./espn"
+import { matchRosterToGames } from "./matcher"
 import { simulator } from "./simulator"
+import type {
+  EspnConfig,
+  EspnRosterEntry,
+  FantasySnapshot,
+  FantasyStatus
+} from "./types"
 
 let CURRENT_GAME_ID = ""
 let latencyDelayMs = 0
@@ -260,6 +272,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ running: simulator.isRunning() })
     return true
   }
+
+  // Latest (TV-delayed) fantasy snapshot, for the sidebar to hydrate on mount
+  if (msg.type === "GET_FANTASY") {
+    sendResponse({ snapshot: lastBroadcastFantasy })
+    return true
+  }
 })
 
 // Helper function to extract and format stats for the 5 players currently on the court
@@ -429,3 +447,186 @@ setInterval(() => {
 
 fetchGameData()
 setInterval(fetchGameData, 5000)
+
+// ── ESPN Fantasy roster sync (Phase 3) ──────────────────────────────────────
+
+const ROSTER_TTL_MS = 5 * 60 * 1000
+
+let fantasyDisplayMode = "statbug"
+let fantasyConfig: EspnConfig | null = null
+let cachedRoster: EspnRosterEntry[] | null = null
+let rosterFetchedAt = 0
+let rosterConfigKey = ""
+let fantasySyncing = false
+let fantasyBuffer: { timestamp: number; payload: FantasySnapshot }[] = []
+let lastBroadcastFantasy: FantasySnapshot | null = null
+let lastStatusKey = ""
+
+const fantasyEnabled = () =>
+  !!fantasyConfig &&
+  (fantasyDisplayMode === "fantasy" || fantasyDisplayMode === "both")
+
+const setFantasyStatus = (status: FantasyStatus) => {
+  const key = `${status.state}|${status.message ?? ""}`
+  if (key === lastStatusKey) return
+  lastStatusKey = key
+  chrome.storage.local.set({ fantasyStatus: status })
+}
+
+const resetFantasyState = () => {
+  cachedRoster = null
+  rosterFetchedAt = 0
+  fantasyBuffer = []
+}
+
+const applyFantasySettings = (s: {
+  displayMode?: unknown
+  espnConfig?: unknown
+}) => {
+  if (typeof s.displayMode === "string") fantasyDisplayMode = s.displayMode
+  if ("espnConfig" in s) {
+    fantasyConfig = (s.espnConfig as EspnConfig | null) ?? null
+    const key = fantasyConfig ? JSON.stringify(fantasyConfig) : ""
+    if (key !== rosterConfigKey) {
+      rosterConfigKey = key
+      resetFantasyState() // new league/team: refetch the roster immediately
+    }
+  }
+  if (!fantasyEnabled()) {
+    fantasyBuffer = []
+    lastBroadcastFantasy = null
+    setFantasyStatus({ state: "idle" })
+  } else {
+    fetchFantasyData()
+  }
+}
+
+try {
+  chrome.storage.local.get(["displayMode", "espnConfig"], (result) =>
+    applyFantasySettings({
+      displayMode: result.displayMode,
+      espnConfig: result.espnConfig ?? null
+    })
+  )
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return
+    const next: { displayMode?: unknown; espnConfig?: unknown } = {}
+    if (changes.displayMode) next.displayMode = changes.displayMode.newValue
+    if (changes.espnConfig)
+      next.espnConfig = changes.espnConfig.newValue ?? null
+    if (Object.keys(next).length) applyFantasySettings(next)
+  })
+} catch (e) {
+  console.warn("Storage API not available for fantasy settings", e)
+}
+
+const pushFantasySnapshot = (
+  status: FantasyStatus,
+  players: FantasySnapshot["players"]
+) => {
+  setFantasyStatus(status)
+  fantasyBuffer.push({
+    timestamp: Date.now(),
+    payload: { type: "UPDATE_FANTASY", status, players, updatedAt: Date.now() }
+  })
+  if (fantasyBuffer.length > 120) fantasyBuffer.shift()
+}
+
+// Pulls today's scoreboard + boxscores and matches them to the active roster
+const fetchFantasyData = async () => {
+  if (fantasySyncing || simulator.isRunning() || !fantasyEnabled()) return
+  fantasySyncing = true
+
+  try {
+    // 1. Roster (cached, refreshed every few minutes)
+    if (!cachedRoster || Date.now() - rosterFetchedAt > ROSTER_TTL_MS) {
+      try {
+        cachedRoster = await fetchEspnRoster(fantasyConfig!)
+        rosterFetchedAt = Date.now()
+      } catch (err) {
+        const status: FantasyStatus =
+          err instanceof EspnFetchError
+            ? err.status
+            : { state: "error", message: String(err) }
+        console.warn("ESPN roster fetch failed:", status.message)
+        if (!cachedRoster) {
+          // Nothing to show yet: surface the error immediately
+          pushFantasySnapshot(status, [])
+          return
+        }
+        setFantasyStatus(status) // keep serving the cached roster
+      }
+    }
+
+    // 2. Today's games
+    const scoreboard = await fetchJsonFromCandidates(scoreboardUrls())
+    const games: any[] = scoreboard?.scoreboard?.games || []
+
+    // 3. Boxscores only for started games that contain a roster player
+    const tricodes = new Set(
+      games.flatMap((g) => [g.homeTeam?.teamTricode, g.awayTeam?.teamTricode])
+    )
+    const rosterTricodes = new Set(
+      cachedRoster!
+        .map((r) => ESPN_TEAM_ID_TO_NBA_TRICODE[r.proTeamId])
+        .filter((t) => tricodes.has(t))
+    )
+    const boxscores: Record<string, any | null> = {}
+    await Promise.all(
+      games
+        .filter(
+          (g) =>
+            g.gameStatus >= 2 &&
+            (rosterTricodes.has(g.homeTeam?.teamTricode) ||
+              rosterTricodes.has(g.awayTeam?.teamTricode))
+        )
+        .map(async (g) => {
+          try {
+            const box = await fetchJsonFromCandidates(boxscoreUrls(g.gameId))
+            boxscores[g.gameId] = box?.game ?? null
+          } catch {
+            boxscores[g.gameId] = null
+          }
+        })
+    )
+
+    // 4. Match + buffer (delivered through the TV-delay broadcaster below)
+    pushFantasySnapshot(
+      { state: "ok" },
+      matchRosterToGames(cachedRoster!, games, boxscores)
+    )
+  } catch (e) {
+    console.error("Fantasy sync failed", e)
+    setFantasyStatus({
+      state: "error",
+      message: e instanceof Error ? e.message : String(e)
+    })
+  } finally {
+    fantasySyncing = false
+  }
+}
+
+// Fantasy broadcaster: same TV-delay logic as the main Statbug broadcaster
+setInterval(() => {
+  if (fantasyBuffer.length === 0 || !fantasyEnabled()) return
+  const targetTime = Date.now() - latencyDelayMs
+  let closest = fantasyBuffer[0].payload
+  let smallestDiff = Infinity
+  for (const item of fantasyBuffer) {
+    const diff = Math.abs(item.timestamp - targetTime)
+    if (diff < smallestDiff) {
+      smallestDiff = diff
+      closest = item.payload
+    }
+  }
+  lastBroadcastFantasy = closest
+  if (overlayTargetTabId) {
+    chrome.tabs.sendMessage(overlayTargetTabId, closest).catch(() => {
+      overlayTargetTabId = null
+      chrome.storage.local.set({ overlayTargetTabId: null })
+    })
+  }
+}, 1000)
+
+fetchFantasyData()
+setInterval(fetchFantasyData, 5000)

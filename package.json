@@ -31,10 +31,11 @@
       "tabs"
     ],
     "host_permissions": [
-      "<all_urls>"
+      "<all_urls>",
+      "*://*.espn.com/*"
     ],
     "content_security_policy": {
-      "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com"
+      "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com https://lm-api-reads.fantasy.espn.com"
     }
   }
 }

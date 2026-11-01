@@ -34,3 +34,47 @@ export type FantasyStatLine = {
   turnovers?: number
 }
 
+// ── ESPN roster sync (Phase 3) ──────────────────────────────────────────────
+
+export type EspnRosterEntry = {
+  espnId: number
+  fullName: string
+  proTeamId: number
+  lineupSlotId: number
+}
+
+export type FantasyGameStatus = "pre" | "live" | "final"
+
+export type FantasyPlayer = {
+  espnId: number
+  nbaPersonId: string | null
+  name: string
+  tricode: string
+  gameId: string
+  status: FantasyGameStatus
+  // "7:30 PM" | "Q3 4:12" | "FINAL"
+  statusText: string
+  // false when the player could not be found in the NBA boxscore
+  matched: boolean
+  stats: FantasyStatLine & { fouls: number }
+  fpts: number
+}
+
+export type FantasyStatusState =
+  | "idle"
+  | "ok"
+  | "needs_login"
+  | "bad_config"
+  | "error"
+
+export type FantasyStatus = {
+  state: FantasyStatusState
+  message?: string
+}
+
+export type FantasySnapshot = {
+  type: "UPDATE_FANTASY"
+  status: FantasyStatus
+  players: FantasyPlayer[]
+  updatedAt: number
+}
