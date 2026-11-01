@@ -1,6 +1,9 @@
 import type { PlasmoCSConfig, PlasmoGetRootContainer } from "plasmo"
 import { useEffect, useRef, useState } from "react"
 
+import { normalizeDisplayMode } from "./settings"
+import type { DisplayMode } from "./types"
+
 // Inject on regular websites so Statbug can overlay whichever streaming tab is selected.
 export const config: PlasmoCSConfig = {
   matches: ["<all_urls>"]
@@ -57,11 +60,6 @@ const NBA_COLORS: Record<string, string> = {
   WAS: "#002B5C"
 }
 
-type DisplayMode = "off" | "statbug"
-
-const normalizeDisplayMode = (mode: unknown): DisplayMode => {
-  return mode === "off" || mode === "statbug" ? mode : "statbug"
-}
 
 // Which stat is currently being highlighted on a player, and what type of event triggered it
 type StatEvent = {
@@ -296,7 +294,7 @@ export default function StatbugOverlay() {
   if (!data || displayMode === "off") return null
 
   // ── STATBUG MODE ─────────────────────────────────────────────────────────────
-  if (displayMode === "statbug") {
+  if (displayMode === "statbug" || displayMode === "both") {
     const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"
     const homeColor = NBA_COLORS[data.homeTeam.tricode] || "#333"
 

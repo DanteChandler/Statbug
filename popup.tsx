@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react"
 
-type DisplayMode = "off" | "statbug"
-
-const normalizeDisplayMode = (mode: unknown): DisplayMode => {
-  return mode === "off" || mode === "statbug" ? mode : "statbug"
-}
+import {
+  normalizeDisplayMode,
+  normalizeFourthStatMode,
+  parseEspnLeagueUrl,
+  setSetting
+} from "./settings"
+import type { DisplayMode, EspnConfig, FourthStatMode } from "./types"
 
 const SCOREBOARD_URL =
   "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
@@ -94,6 +96,9 @@ export default function GameSelectorPopup() {
   const [latencySeconds, setLatencySeconds] = useState<number>(0)
   const [latencySaved, setLatencySaved] = useState(false)
   const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
+  const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
+  const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
+  const [espnConfig, setEspnConfig] = useState<EspnConfig | null>(null)
   const [calendarDate, setCalendarDate] = useState(() => new Date())
   const [gameCounts, setGameCounts] = useState<Record<string, number>>({})
   const [calendarLoading, setCalendarLoading] = useState(true)
@@ -206,8 +211,13 @@ export default function GameSelectorPopup() {
     try {
       if (chrome?.storage?.local) {
         chrome.storage.local.get(
-          ["selectedGameId", "delaySeconds", "displayMode"],
+          ["selectedGameId", "delaySeconds", "displayMode", "fourthStatMode", "espnLeagueUrl", "espnConfig"],
           (result) => {
+            if (result.fourthStatMode)
+              setFourthStatMode(normalizeFourthStatMode(result.fourthStatMode))
+            if (typeof result.espnLeagueUrl === "string")
+              setEspnLeagueUrl(result.espnLeagueUrl)
+            if (result.espnConfig) setEspnConfig(result.espnConfig)
             if (result.selectedGameId) setSelectedGame(result.selectedGameId)
             if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
             if (result.displayMode) {
@@ -282,6 +292,19 @@ export default function GameSelectorPopup() {
         .catch(() => {})
   }
 
+  const handleSetFourthStatMode = (mode: FourthStatMode) => {
+    setFourthStatMode(mode)
+    setSetting("fourthStatMode", mode)
+  }
+
+  const handleEspnUrlChange = (url: string) => {
+    setEspnLeagueUrl(url)
+    const config = url.trim() ? parseEspnLeagueUrl(url) : null
+    setEspnConfig(config)
+    setSetting("espnLeagueUrl", url)
+    setSetting("espnConfig", config)
+  }
+
   const handlePrevMonth = () => {
     setCalendarDate(
       (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
@@ -309,7 +332,14 @@ export default function GameSelectorPopup() {
 
   const modeButtons: { label: string; value: DisplayMode }[] = [
     { label: "Off", value: "off" },
-    { label: "Statbug", value: "statbug" }
+    { label: "Statbug", value: "statbug" },
+    { label: "Fantasy", value: "fantasy" },
+    { label: "Both", value: "both" }
+  ]
+
+  const fourthStatButtons: { label: string; value: FourthStatMode }[] = [
+    { label: "PF (Fouls)", value: "fouls" },
+    { label: "FPTS", value: "fpts" }
   ]
 
   const handleHeaderClick = () => {
@@ -512,6 +542,76 @@ export default function GameSelectorPopup() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 4TH STAT + ESPN LEAGUE */}
+      <div
+        style={{
+          backgroundColor: "#1a1a24",
+          padding: "12px",
+          borderRadius: "8px",
+          marginBottom: "16px",
+          border: "1px solid #333"
+        }}>
+        <h3
+          style={{ margin: "0 0 10px 0", fontSize: "14px", color: "#00ff00" }}>
+          4th Stat Slot
+        </h3>
+        <div style={{ display: "flex", gap: "6px", marginBottom: "14px" }}>
+          {fourthStatButtons.map(({ label, value }) => (
+            <button
+              key={value}
+              onClick={() => handleSetFourthStatMode(value)}
+              style={{
+                flex: 1,
+                padding: "8px 4px",
+                fontSize: "12px",
+                fontWeight: "bold",
+                backgroundColor: fourthStatMode === value ? "#00ff00" : "#0f0f14",
+                color: fourthStatMode === value ? "black" : "#888",
+                border:
+                  fourthStatMode === value
+                    ? "2px solid #00ff00"
+                    : "2px solid #333",
+                borderRadius: "6px",
+                cursor: "pointer"
+              }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <h3
+          style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#00ff00" }}>
+          ESPN Fantasy Team
+        </h3>
+        <input
+          type="text"
+          value={espnLeagueUrl}
+          placeholder="Paste your ESPN Fantasy team URL"
+          onChange={(e) => handleEspnUrlChange(e.target.value)}
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            padding: "6px",
+            backgroundColor: "#0f0f14",
+            color: "white",
+            border: "1px solid #444",
+            borderRadius: "4px",
+            fontSize: "11px"
+          }}
+        />
+        {espnLeagueUrl.trim() && (
+          <div
+            style={{
+              marginTop: "6px",
+              fontSize: "11px",
+              color: espnConfig ? "#00ff00" : "#ff4757"
+            }}>
+            {espnConfig
+              ? `✓ League ${espnConfig.leagueId} · Team ${espnConfig.teamId} · Season ${espnConfig.seasonId}`
+              : "Invalid URL: needs leagueId, teamId and seasonId."}
+          </div>
+        )}
       </div>
 
       {/* LATENCY PANEL */}
