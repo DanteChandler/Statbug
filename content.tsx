@@ -1,8 +1,9 @@
 import type { PlasmoCSConfig, PlasmoGetRootContainer } from "plasmo"
 import { useEffect, useRef, useState } from "react"
 
-import { normalizeDisplayMode } from "./settings"
-import type { DisplayMode } from "./types"
+import { calculateEspnFantasyPoints } from "./fantasy"
+import { normalizeDisplayMode, normalizeFourthStatMode } from "./settings"
+import type { DisplayMode, FourthStatMode } from "./types"
 
 // Inject on regular websites so Statbug can overlay whichever streaming tab is selected.
 export const config: PlasmoCSConfig = {
@@ -60,11 +61,10 @@ const NBA_COLORS: Record<string, string> = {
   WAS: "#002B5C"
 }
 
-
 // Which stat is currently being highlighted on a player, and what type of event triggered it
 type StatEvent = {
   playerId: string
-  stat: "blk" | "stl" | "tov" | "foul4" | "foul5"
+  stat: "blk" | "stl" | "tov" | "foul4" | "foul5" | "pf"
   expiresAt: number
 }
 
@@ -82,6 +82,9 @@ const formatPlayClock = (clock: string, period: number): string => {
 export default function StatbugOverlay() {
   const [data, setData] = useState<any>(null)
   const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
+  const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
+  // Ref mirror so the long-lived message handler always sees the current mode
+  const fourthStatModeRef = useRef<FourthStatMode>("fouls")
   const [displayClock, setDisplayClock] = useState<string>("")
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
   const [expandedTeamStats, setExpandedTeamStats] = useState<Set<string>>(
@@ -168,13 +171,24 @@ export default function StatbugOverlay() {
     statEventTimers.current.set(playerId, timer)
   }
 
+  // Applies a 4th-slot mode and drops any in-flight flashes so none leak across modes
+  const applyFourthStatMode = (raw: unknown) => {
+    const mode = normalizeFourthStatMode(raw)
+    if (mode === fourthStatModeRef.current) return
+    fourthStatModeRef.current = mode
+    setFourthStatMode(mode)
+    statEventTimers.current.forEach((t) => clearTimeout(t))
+    statEventTimers.current.clear()
+    setStatEvents(new Map())
+  }
+
   useEffect(() => {
-    // Track window width for compact mode
     const handleResize = () => setWindowWidth(window.innerWidth)
     window.addEventListener("resize", handleResize)
 
     try {
-      chrome.storage.local.get(["displayMode"], (result) => {
+      chrome.storage.local.get(["displayMode", "fourthStatMode"], (result) => {
+        applyFourthStatMode(result.fourthStatMode)
         if (result.displayMode) {
           const mode = normalizeDisplayMode(result.displayMode)
           setDisplayMode(mode)
@@ -183,6 +197,17 @@ export default function StatbugOverlay() {
         }
       })
     } catch (e) {}
+
+    // Live-update the 4th-slot mode when toggled from the popup
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === "local" && changes.fourthStatMode) {
+        applyFourthStatMode(changes.fourthStatMode.newValue)
+      }
+    }
+    chrome.storage.onChanged.addListener(handleStorageChange)
 
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -242,11 +267,17 @@ export default function StatbugOverlay() {
             // Turnover — triggers rotating 4th stat for 10s (negative)
             if (p.tov > pp.tov) triggerStatEvent(p.id, "tov")
 
-            // Foul danger (4th foul)
-            if (p.fouls === 4 && pp.fouls < 4) triggerStatEvent(p.id, "foul4")
+            // Foul handling depends on the 4th-slot mode
+            if (fourthStatModeRef.current === "fpts") {
+              // FPTS mode: every personal foul is a transient 10s event
+              if (p.fouls > pp.fouls) triggerStatEvent(p.id, "pf")
+            } else {
+              // Foul danger (4th foul)
+              if (p.fouls === 4 && pp.fouls < 4) triggerStatEvent(p.id, "foul4")
 
-            // Fouled out (5th foul)
-            if (p.fouls >= 5 && pp.fouls < 5) triggerStatEvent(p.id, "foul5")
+              // Fouled out (5th foul)
+              if (p.fouls >= 5 && pp.fouls < 5) triggerStatEvent(p.id, "foul5")
+            }
           })
         }
 
@@ -283,6 +314,7 @@ export default function StatbugOverlay() {
 
     return () => {
       chrome.runtime.onMessage.removeListener(handleMessage)
+      chrome.storage.onChanged.removeListener(handleStorageChange)
       document.removeEventListener("mousedown", handleClickOutside)
       window.removeEventListener("resize", handleResize)
       clearInterval(ticker)
@@ -431,19 +463,41 @@ export default function StatbugOverlay() {
                 value: p.fouls,
                 color: "#ff4757",
                 anim: "statRedPulse 0.5s ease-out"
+              },
+              // FPTS mode: every foul flashes PF, escalating color with foul count
+              pf: {
+                label: "PF",
+                value: p.fouls,
+                color:
+                  p.fouls >= 5
+                    ? "#ff4757"
+                    : p.fouls >= 4
+                      ? "#ffdd00"
+                      : "rgba(255,255,255,0.9)",
+                anim:
+                  p.fouls >= 5
+                    ? "statRedPulse 0.5s ease-out"
+                    : "statYellowPulse 0.5s ease-out"
               }
             }[activeEvent.stat]
-          : {
-              label: "PF",
-              value: p.fouls,
-              color:
-                p.fouls >= 5
-                  ? "#ff4757"
-                  : p.fouls >= 4
-                    ? "#ffdd00"
-                    : "rgba(255,255,255,0.9)",
-              anim: "none"
-            }
+          : fourthStatMode === "fpts"
+            ? {
+                label: "FPTS",
+                value: calculateEspnFantasyPoints(p),
+                color: "rgba(255,255,255,0.9)",
+                anim: "none"
+              }
+            : {
+                label: "PF",
+                value: p.fouls,
+                color:
+                  p.fouls >= 5
+                    ? "#ff4757"
+                    : p.fouls >= 4
+                      ? "#ffdd00"
+                      : "rgba(255,255,255,0.9)",
+                anim: "none"
+              }
 
         // ── COMPACT CARD (vertical layout, used when window < 1000px) ──
         if (isCompact) {
