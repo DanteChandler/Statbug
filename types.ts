@@ -54,6 +54,8 @@ export type FantasyPlayer = {
   status: FantasyGameStatus
   // "7:30 PM" | "Q3 4:12" | "FINAL"
   statusText: string
+  // ISO tip-off time, used for sorting upcoming games
+  tipoffUtc: string
   // false when the player could not be found in the NBA boxscore
   matched: boolean
   stats: FantasyStatLine & { fouls: number }

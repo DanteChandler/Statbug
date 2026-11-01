@@ -82,9 +82,26 @@ const setupNbaRequestHeaders = () => {
 
 setupNbaRequestHeaders()
 
+// Thrown when every candidate URL failed; keeps the HTTP statuses we saw so
+// callers can tell "file not published yet" (403/404) from real failures.
+class NbaFetchError extends Error {
+  statuses: (number | null)[]
+  constructor(message: string, statuses: (number | null)[]) {
+    super(message)
+    this.statuses = statuses
+  }
+}
+
+// NBA's CDN returns 403/404 for boxscores that don't exist yet (pre-tip-off).
+const isNotYetAvailable = (err: unknown) =>
+  err instanceof NbaFetchError &&
+  err.statuses.length > 0 &&
+  err.statuses.every((s) => s === 403 || s === 404)
+
 // Try the CDN first, then the underlying mediaops bucket if the CDN refuses us.
 const fetchJsonFromCandidates = async (urls: string[]) => {
   const errors: string[] = []
+  const statuses: (number | null)[] = []
 
   for (const url of urls) {
     try {
@@ -94,16 +111,21 @@ const fetchJsonFromCandidates = async (urls: string[]) => {
       })
 
       if (!res.ok) {
+        statuses.push(res.status)
         throw new Error(`${res.status} ${res.statusText}`.trim())
       }
 
       return res.json()
     } catch (err) {
+      if (statuses.length < errors.length + 1) statuses.push(null)
       errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
-  throw new Error(`NBA API returned no usable response. ${errors.join(" | ")}`)
+  throw new NbaFetchError(
+    `NBA API returned no usable response. ${errors.join(" | ")}`,
+    statuses
+  )
 }
 
 const scoreboardUrls = () => [
@@ -419,7 +441,12 @@ const fetchGameData = async () => {
     dataBuffer.push({ timestamp: Date.now(), payload })
     if (dataBuffer.length > 120) dataBuffer.shift()
   } catch (e) {
-    console.error("Boxscore fetch failed", e)
+    if (isNotYetAvailable(e)) {
+      // Boxscore file isn't published yet (pre-tip-off): not an error
+      logOncePerGame(CURRENT_GAME_ID, "Boxscore not published yet")
+    } else {
+      console.error("Boxscore fetch failed", e)
+    }
   }
 }
 
@@ -449,6 +476,15 @@ fetchGameData()
 setInterval(fetchGameData, 5000)
 
 // ── ESPN Fantasy roster sync (Phase 3) ──────────────────────────────────────
+
+const BOXSCORE_RETRY_MS = 15000
+const boxscoreRetryAt: Record<string, number> = {}
+const loggedGames = new Set<string>()
+const logOncePerGame = (gameId: string, message: string) => {
+  if (loggedGames.has(gameId)) return
+  loggedGames.add(gameId)
+  console.debug(`[Statbug] ${message} (game ${gameId}); will keep retrying.`)
+}
 
 const ROSTER_TTL_MS = 5 * 60 * 1000
 
@@ -581,11 +617,23 @@ const fetchFantasyData = async () => {
               rosterTricodes.has(g.awayTeam?.teamTricode))
         )
         .map(async (g) => {
+          // Right around tip-off the boxscore can 403; back off briefly
+          if ((boxscoreRetryAt[g.gameId] ?? 0) > Date.now()) {
+            boxscores[g.gameId] = null
+            return
+          }
           try {
             const box = await fetchJsonFromCandidates(boxscoreUrls(g.gameId))
             boxscores[g.gameId] = box?.game ?? null
-          } catch {
+            delete boxscoreRetryAt[g.gameId]
+          } catch (err) {
             boxscores[g.gameId] = null
+            if (isNotYetAvailable(err)) {
+              boxscoreRetryAt[g.gameId] = Date.now() + BOXSCORE_RETRY_MS
+              logOncePerGame(g.gameId, "Boxscore not published yet")
+            } else {
+              console.warn(`Boxscore fetch failed for ${g.gameId}:`, err)
+            }
           }
         })
     )

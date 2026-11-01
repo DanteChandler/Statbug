@@ -2,6 +2,7 @@ import type { PlasmoCSConfig, PlasmoGetRootContainer } from "plasmo"
 import { useEffect, useRef, useState } from "react"
 
 import { calculateEspnFantasyPoints } from "./fantasy"
+import FantasySidebar from "./FantasySidebar"
 import { normalizeDisplayMode, normalizeFourthStatMode } from "./settings"
 import type { DisplayMode, FourthStatMode } from "./types"
 
@@ -79,7 +80,7 @@ const formatPlayClock = (clock: string, period: number): string => {
   return `${quarterLabel} ${mins}:${secs.toString().padStart(2, "0")}`
 }
 
-export default function StatbugOverlay() {
+function StatbugBar() {
   const [data, setData] = useState<any>(null)
   const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
@@ -1103,6 +1104,7 @@ export default function StatbugOverlay() {
 
     return (
       <div
+        id="statbug-topbar"
         ref={statBugRef}
         style={{
           position: "fixed",
@@ -1366,4 +1368,16 @@ export default function StatbugOverlay() {
   }
 
   return null
+}
+
+// Both overlays live in the same root container, so both follow it into
+// HTML5 fullscreen. The sidebar is a sibling so it renders even when no game
+// is selected (the top bar returns null without boxscore data).
+export default function StatbugOverlay() {
+  return (
+    <>
+      <StatbugBar />
+      <FantasySidebar />
+    </>
+  )
 }

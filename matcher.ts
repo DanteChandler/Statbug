@@ -147,6 +147,7 @@ export const matchRosterToGames = (
       gameId: game.gameId,
       status,
       statusText: statusTextOf(game, status),
+      tipoffUtc: game.gameTimeUTC || "",
       matched: !!bp,
       stats,
       fpts: calculateEspnFantasyPoints(stats)
