@@ -211,7 +211,14 @@ export default function GameSelectorPopup() {
     try {
       if (chrome?.storage?.local) {
         chrome.storage.local.get(
-          ["selectedGameId", "delaySeconds", "displayMode", "fourthStatMode", "espnLeagueUrl", "espnConfig"],
+          [
+            "selectedGameId",
+            "delaySeconds",
+            "displayMode",
+            "fourthStatMode",
+            "espnLeagueUrl",
+            "espnConfig"
+          ],
           (result) => {
             if (result.fourthStatMode)
               setFourthStatMode(normalizeFourthStatMode(result.fourthStatMode))
@@ -238,14 +245,11 @@ export default function GameSelectorPopup() {
       }
 
       if (chrome?.runtime?.sendMessage) {
-        chrome.runtime.sendMessage(
-          { type: "GET_SIMULATION_STATUS" },
-          (res) => {
-            if (res && typeof res.running === "boolean") {
-              setIsSimulating(res.running)
-            }
+        chrome.runtime.sendMessage({ type: "GET_SIMULATION_STATUS" }, (res) => {
+          if (res && typeof res.running === "boolean") {
+            setIsSimulating(res.running)
           }
-        )
+        })
       }
     } catch (err) {
       console.warn("Storage API not available", err)
@@ -366,17 +370,17 @@ export default function GameSelectorPopup() {
       }
     } else {
       const tabId = await getActiveTabId()
-      setDisplayMode("statbug")
-      if (chrome?.storage?.local) {
-        chrome.storage.local.set({ displayMode: "statbug" })
+      // Keep fantasy/both so the mock sidebar shows immediately
+      if (displayMode !== "fantasy" && displayMode !== "both") {
+        setDisplayMode("statbug")
+        if (chrome?.storage?.local) {
+          chrome.storage.local.set({ displayMode: "statbug" })
+        }
       }
       if (chrome?.runtime?.sendMessage) {
-        chrome.runtime.sendMessage(
-          { type: "START_SIMULATION", tabId },
-          () => {
-            setIsSimulating(true)
-          }
-        )
+        chrome.runtime.sendMessage({ type: "START_SIMULATION", tabId }, () => {
+          setIsSimulating(true)
+        })
       }
     }
   }
@@ -481,7 +485,8 @@ export default function GameSelectorPopup() {
               lineHeight: 1.3
             }}>
             Simulates a live 4th quarter (LAL @ BOS) with scoring flashes,
-            rebounds, assists, steals, blocks, and foul warnings.
+            rebounds, assists, steals, blocks, and foul warnings. In Fantasy or
+            Both mode it also feeds the sidebar a mock roster.
           </p>
 
           <button
@@ -567,7 +572,8 @@ export default function GameSelectorPopup() {
                 padding: "8px 4px",
                 fontSize: "12px",
                 fontWeight: "bold",
-                backgroundColor: fourthStatMode === value ? "#00ff00" : "#0f0f14",
+                backgroundColor:
+                  fourthStatMode === value ? "#00ff00" : "#0f0f14",
                 color: fourthStatMode === value ? "black" : "#888",
                 border:
                   fourthStatMode === value
@@ -580,8 +586,7 @@ export default function GameSelectorPopup() {
             </button>
           ))}
         </div>
-        <h3
-          style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#00ff00" }}>
+        <h3 style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#00ff00" }}>
           ESPN Fantasy Team
         </h3>
         <input

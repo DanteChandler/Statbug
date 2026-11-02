@@ -209,7 +209,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === "SET_DISPLAY_MODE") {
     if (msg.mode === "off") {
-      simulator.stop()
+      stopSimulation()
     }
     const targetTabId =
       typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
@@ -265,11 +265,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
 
     if (targetTabId) {
+      // Keep fantasy/both so the mock sidebar shows straight away; otherwise
+      // fall back to the Statbug bar as before.
+      const keepMode =
+        fantasyDisplayMode === "fantasy" || fantasyDisplayMode === "both"
       overlayTargetTabId = targetTabId
-      chrome.storage.local.set({ overlayTargetTabId, displayMode: "statbug" })
+      chrome.storage.local.set(
+        keepMode
+          ? { overlayTargetTabId }
+          : { overlayTargetTabId, displayMode: "statbug" }
+      )
       clearOtherTabs(targetTabId)
-      sendModeToTab(targetTabId, "statbug")
+      sendModeToTab(targetTabId, keepMode ? fantasyDisplayMode : "statbug")
     }
+
+    // Real fantasy data must not replay over the mock roster
+    fantasyBuffer = []
 
     simulator.start((payload) => {
       if (overlayTargetTabId) {
@@ -278,6 +289,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           chrome.storage.local.set({ overlayTargetTabId: null })
         })
       }
+      pushSimulatedFantasy()
     })
 
     sendResponse({ success: true, running: true })
@@ -285,7 +297,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "STOP_SIMULATION") {
-    simulator.stop()
+    stopSimulation()
     sendResponse({ success: true, running: false })
     return true
   }
@@ -297,7 +309,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   // Latest (TV-delayed) fantasy snapshot, for the sidebar to hydrate on mount
   if (msg.type === "GET_FANTASY") {
-    sendResponse({ snapshot: lastBroadcastFantasy })
+    sendResponse({
+      snapshot: simulator.isRunning()
+        ? simulator.getFantasySnapshot()
+        : lastBroadcastFantasy
+    })
     return true
   }
 })
@@ -515,6 +531,41 @@ const resetFantasyState = () => {
   fantasyBuffer = []
 }
 
+// ── Simulator handoff: mock fantasy data replaces ESPN/NBA while simulating ──
+
+// Sends the current mock roster to the overlay tab (no TV delay, like the
+// simulated main game). No-op unless the mode shows the sidebar.
+const pushSimulatedFantasy = () => {
+  if (!simulator.isRunning()) return
+  if (fantasyDisplayMode !== "fantasy" && fantasyDisplayMode !== "both") return
+  const snapshot = simulator.getFantasySnapshot()
+  lastBroadcastFantasy = snapshot
+  setFantasyStatus({ state: "ok" })
+  if (overlayTargetTabId) {
+    chrome.tabs.sendMessage(overlayTargetTabId, snapshot).catch(() => {
+      overlayTargetTabId = null
+      chrome.storage.local.set({ overlayTargetTabId: null })
+    })
+  }
+}
+
+// Stops the simulator and cleanly hands the sidebar back to real polling
+const stopSimulation = () => {
+  const wasRunning = simulator.isRunning()
+  const tabId = overlayTargetTabId
+  simulator.stop()
+  if (!wasRunning) return
+
+  lastBroadcastFantasy = null
+  fantasyBuffer = []
+  if (tabId) {
+    chrome.tabs.sendMessage(tabId, { type: "RESET_FANTASY" }).catch(() => {})
+  }
+  // Re-evaluate: sets idle, or kicks off a real ESPN/NBA fetch if enabled
+  lastStatusKey = ""
+  applyFantasySettings({})
+}
+
 const applyFantasySettings = (s: {
   displayMode?: unknown
   espnConfig?: unknown
@@ -527,6 +578,12 @@ const applyFantasySettings = (s: {
       rosterConfigKey = key
       resetFantasyState() // new league/team: refetch the roster immediately
     }
+  }
+  if (simulator.isRunning()) {
+    // Simulating: show the mock roster right away, skip real fetching
+    fantasyBuffer = []
+    pushSimulatedFantasy()
+    return
   }
   if (!fantasyEnabled()) {
     fantasyBuffer = []
@@ -656,6 +713,8 @@ const fetchFantasyData = async () => {
 
 // Fantasy broadcaster: same TV-delay logic as the main Statbug broadcaster
 setInterval(() => {
+  // The simulator pushes its own mock roster; never replay real data over it
+  if (simulator.isRunning()) return
   if (fantasyBuffer.length === 0 || !fantasyEnabled()) return
   const targetTime = Date.now() - latencyDelayMs
   let closest = fantasyBuffer[0].payload

@@ -18,7 +18,7 @@ const statusMessage = (
   hasConfig: boolean,
   hasPlayers: boolean
 ): { title: string; detail?: string } | null => {
-  if (!hasConfig)
+  if (!hasConfig && status?.state !== "ok")
     return {
       title: "No ESPN team",
       detail: "Add your ESPN team URL in the Statbug popup."
@@ -246,6 +246,11 @@ export default function FantasySidebar() {
       if (msg?.type === "SET_DISPLAY_MODE")
         setDisplayMode(normalizeDisplayMode(msg.mode))
       else if (msg?.type === "UPDATE_FANTASY") apply(msg as FantasySnapshot)
+      else if (msg?.type === "RESET_FANTASY") {
+        // Simulator stopped: drop mock cards until real data arrives
+        setPlayers([])
+        setStatus(null)
+      }
     }
     chrome.runtime.onMessage.addListener(onMessage)
 

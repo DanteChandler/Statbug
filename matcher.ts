@@ -32,13 +32,13 @@ const n = (v: unknown): number => {
   return Number.isFinite(num) ? num : 0
 }
 
-const formatTipoff = (gameTimeUTC: string): string => {
+export const formatTipoff = (gameTimeUTC: string): string => {
   const d = new Date(gameTimeUTC)
   if (!gameTimeUTC || Number.isNaN(d.getTime())) return "TBD"
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 }
 
-const formatLive = (clock: string, period: number): string => {
+export const formatLive = (clock: string, period: number): string => {
   const match = (clock || "").match(/PT(\d+)M(\d+\.?\d*)S/)
   if (!match || !period) return "LIVE"
   const label = period > 4 ? `OT${period - 4}` : `Q${period}`

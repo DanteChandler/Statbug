@@ -1,6 +1,10 @@
 // Offline NBA Game Simulator (LAL vs. BOS) for Developer Testing
 // Simulates live game ticks with scoring, rebounds, assists, steals, blocks, and foul trouble.
 
+import { calculateEspnFantasyPoints } from "./fantasy"
+import { formatLive, formatTipoff } from "./matcher"
+import type { FantasyPlayer, FantasySnapshot } from "./types"
+
 export interface SimPlayer {
   id: string
   name: string
@@ -289,10 +293,124 @@ const buildTeamStats = (players: SimPlayer[], teamFouls: number) => {
   }
 }
 
+// ── Mock fantasy roster (drives the FantasySidebar while simulating) ─────────
+
+type SimLine = {
+  pts: number
+  reb: number
+  ast: number
+  stl: number
+  blk: number
+  tov: number
+  fgm: number
+  fga: number
+  tpm: number
+  ftm: number
+  fta: number
+  fouls: number
+}
+
+const line = (l: Partial<SimLine>): SimLine => ({
+  pts: 0,
+  reb: 0,
+  ast: 0,
+  stl: 0,
+  blk: 0,
+  tov: 0,
+  fgm: 0,
+  fga: 0,
+  tpm: 0,
+  ftm: 0,
+  fta: 0,
+  fouls: 0,
+  ...l
+})
+
+// Live players from other simulated games (the main LAL @ BOS game is read
+// straight from the SimPlayer objects so both overlays stay in sync).
+const createOtherLive = () => ({
+  // DEN @ PHX, Q3: starts below LeBron/Tatum and overtakes them mid-loop
+  jokic: line({
+    pts: 18,
+    reb: 12,
+    ast: 9,
+    stl: 1,
+    tov: 2,
+    fgm: 7,
+    fga: 12,
+    tpm: 1,
+    ftm: 3,
+    fta: 4,
+    fouls: 2
+  }),
+  // MIL @ NYK, OT: starts on top, gets overtaken, and fouls out of the tens
+  giannis: line({
+    pts: 34,
+    reb: 14,
+    ast: 5,
+    stl: 2,
+    blk: 2,
+    tov: 4,
+    fgm: 13,
+    fga: 22,
+    tpm: 1,
+    ftm: 7,
+    fta: 12,
+    fouls: 3
+  })
+})
+
+type OtherLive = ReturnType<typeof createOtherLive>
+
+// Scripted deltas per simulator step (steps 1-10; step 0 resets everything)
+const OTHER_LIVE_STEPS: Record<
+  number,
+  { who: keyof OtherLive; d: Partial<SimLine> }[]
+> = {
+  1: [{ who: "jokic", d: { pts: 3, tpm: 1, fgm: 1, fga: 1 } }],
+  2: [
+    { who: "jokic", d: { ast: 1 } },
+    { who: "giannis", d: { fga: 1 } }
+  ],
+  3: [
+    { who: "jokic", d: { reb: 1 } },
+    { who: "giannis", d: { fouls: 1 } } // PF 4 (yellow)
+  ],
+  4: [{ who: "jokic", d: { pts: 2, fgm: 1, fga: 1 } }], // passes LeBron
+  5: [
+    { who: "jokic", d: { stl: 1 } },
+    { who: "giannis", d: { tov: 1 } }
+  ],
+  6: [
+    { who: "giannis", d: { pts: 2, ftm: 2, fta: 2 } },
+    { who: "giannis", d: { fouls: 1 } } // PF 5 (red)
+  ],
+  7: [{ who: "jokic", d: { blk: 1 } }], // passes Giannis
+  8: [
+    { who: "giannis", d: { pts: 3, tpm: 1, fgm: 1, fga: 1 } },
+    { who: "jokic", d: { ast: 1 } }
+  ],
+  9: [{ who: "giannis", d: { reb: 1 } }],
+  10: [{ who: "jokic", d: { pts: 2, ftm: 2, fta: 2 } }]
+}
+
+const toIsoClock = (totalSeconds: number) => {
+  const s = Math.max(0, Math.floor(totalSeconds))
+  return `PT${String(Math.floor(s / 60)).padStart(2, "0")}M${String(s % 60).padStart(2, "0")}.00S`
+}
+
+// Today at the given local time, as an ISO string
+const todayAt = (hour: number, minute: number) => {
+  const d = new Date()
+  d.setHours(hour, minute, 0, 0)
+  return d.toISOString()
+}
+
 export class GameSimulator {
   private tickIndex = 0
   private lalPlayers = createInitialLalPlayers()
   private bosPlayers = createInitialBosPlayers()
+  private otherLive: OtherLive = createOtherLive()
   private lalScore = 102
   private bosScore = 104
   private lalFouls = 3
@@ -331,6 +449,7 @@ export class GameSimulator {
     this.tickIndex = 0
     this.lalPlayers = createInitialLalPlayers()
     this.bosPlayers = createInitialBosPlayers()
+    this.otherLive = createOtherLive()
     this.lalScore = 102
     this.bosScore = 104
     this.lalFouls = 3
@@ -446,6 +565,184 @@ export class GameSimulator {
         break
       }
     }
+
+    // Tick the other simulated live games for the fantasy sidebar
+    for (const { who, d } of OTHER_LIVE_STEPS[step] || []) {
+      const target = this.otherLive[who]
+      for (const key of Object.keys(d) as (keyof SimLine)[]) {
+        target[key] += d[key] ?? 0
+      }
+    }
+  }
+
+  /**
+   * Mock fantasy roster for the FantasySidebar: 5 live, 2 upcoming, 2 final.
+   * The 3 main-game players mirror the live SimPlayer stats, so the top bar
+   * and sidebar stay in sync.
+   */
+  public getFantasySnapshot(): FantasySnapshot {
+    const mainClock = this.getClockAndPlay(this.tickIndex).clock
+    const mainStatus = formatLive(mainClock, 4)
+    const step = this.tickIndex
+
+    const make = (
+      espnId: number,
+      name: string,
+      tricode: string,
+      gameId: string,
+      status: FantasyPlayer["status"],
+      statusText: string,
+      tipoffUtc: string,
+      s: SimLine
+    ): FantasyPlayer => {
+      const stats = {
+        pts: s.pts,
+        reb: s.reb,
+        ast: s.ast,
+        stl: s.stl,
+        blk: s.blk,
+        tov: s.tov,
+        fgm: s.fgm,
+        fga: s.fga,
+        tpm: s.tpm,
+        ftm: s.ftm,
+        fta: s.fta,
+        fouls: s.fouls
+      }
+      return {
+        espnId,
+        nbaPersonId: String(espnId),
+        name,
+        tricode,
+        gameId,
+        status,
+        statusText,
+        tipoffUtc,
+        matched: true,
+        stats,
+        fpts: calculateEspnFantasyPoints(stats)
+      }
+    }
+
+    const main = (
+      espnId: number,
+      name: string,
+      tricode: string,
+      pool: SimPlayer[],
+      id: string
+    ) =>
+      make(
+        espnId,
+        name,
+        tricode,
+        "SIM-MAIN",
+        "live",
+        mainStatus,
+        todayAt(19, 0),
+        pool.find((p) => p.id === id)!
+      )
+
+    const finalLine = (l: Partial<SimLine>) => line(l)
+
+    // Deliberately unsorted: the sidebar's own sorting is what's under test
+    const players: FantasyPlayer[] = [
+      make(
+        9004,
+        "Giannis Antetokounmpo",
+        "MIL",
+        "SIM-OT",
+        "live",
+        formatLive(toIsoClock(45 - 4 * step), 5),
+        todayAt(18, 0),
+        this.otherLive.giannis
+      ),
+      make(
+        9006,
+        "Anthony Edwards",
+        "MIN",
+        "SIM-PRE2",
+        "pre",
+        formatTipoff(todayAt(22, 0)),
+        todayAt(22, 0),
+        line({})
+      ),
+      make(
+        9007,
+        "Luka Dončić",
+        "DAL",
+        "SIM-FIN1",
+        "final",
+        "FINAL",
+        todayAt(16, 0),
+        finalLine({
+          pts: 41,
+          reb: 9,
+          ast: 11,
+          stl: 2,
+          blk: 1,
+          tov: 4,
+          fgm: 14,
+          fga: 27,
+          tpm: 5,
+          ftm: 8,
+          fta: 9,
+          fouls: 3
+        })
+      ),
+      main(9001, "LeBron James", "LAL", this.lalPlayers, "2544"),
+      make(
+        9005,
+        "Stephen Curry",
+        "GSW",
+        "SIM-PRE1",
+        "pre",
+        formatTipoff(todayAt(19, 30)),
+        todayAt(19, 30),
+        line({})
+      ),
+      make(
+        9008,
+        "Shai Gilgeous-Alexander",
+        "OKC",
+        "SIM-FIN2",
+        "final",
+        "FINAL",
+        todayAt(16, 30),
+        finalLine({
+          pts: 32,
+          reb: 5,
+          ast: 6,
+          stl: 1,
+          blk: 0,
+          tov: 2,
+          fgm: 11,
+          fga: 21,
+          tpm: 2,
+          ftm: 8,
+          fta: 8,
+          fouls: 2
+        })
+      ),
+      make(
+        9003,
+        "Nikola Jokić",
+        "DEN",
+        "SIM-Q3",
+        "live",
+        formatLive(toIsoClock(402 - 30 * step), 3),
+        todayAt(18, 30),
+        this.otherLive.jokic
+      ),
+      main(9002, "Jayson Tatum", "BOS", this.bosPlayers, "1628369"),
+      main(9009, "Jaylen Brown", "BOS", this.bosPlayers, "1627759")
+    ]
+
+    return {
+      type: "UPDATE_FANTASY",
+      status: { state: "ok" },
+      players,
+      updatedAt: Date.now()
+    }
   }
 
   public generatePayload(): any {
@@ -544,4 +841,3 @@ export class GameSimulator {
 }
 
 export const simulator = new GameSimulator()
-
