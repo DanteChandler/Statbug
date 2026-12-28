@@ -154,13 +154,14 @@ describe("matchRosterToGames", () => {
       )
     })
 
-    it("falls back to surname and first initial", () => {
+    it("accepts a shortened first name", () => {
       expect(match("Cam Johnson", "Keldon Johnson", "Cameron Johnson")).toBe(
         "2"
       )
+      expect(match("Nicolas Claxton", "Nic Claxton")).toBe("1")
     })
 
-    it("falls back to a nickname with a unique surname", () => {
+    it("accepts a listed nickname", () => {
       expect(match("Bub Carrington", "Carlton Carrington")).toBe("1")
     })
 
@@ -170,10 +171,12 @@ describe("matchRosterToGames", () => {
       ).toBeNull()
     })
 
-    // KNOWN BUG: a teammate with the same surname is used when the rostered
-    // player is missing from the boxscore, so the card shows the wrong stats
-    it.fails("does not match a different player with the same surname", () => {
-      expect(match("Jalen Williams", "Jaylin Williams")).toBeNull()
+    it.each([
+      ["Jalen Williams", "Jaylin Williams"], // same initial
+      ["Keldon Johnson", "Cameron Johnson"],
+      ["Bub Johnson", "Carlton Johnson"] // another player's nickname
+    ])("does not match %s to %s", (espnName, boxscoreName) => {
+      expect(match(espnName, boxscoreName)).toBeNull()
     })
   })
 

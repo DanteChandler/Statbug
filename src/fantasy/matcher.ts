@@ -6,6 +6,7 @@ import type {
 } from "~shared/types"
 
 import { ESPN_TEAM_ID_TO_NBA_TRICODE } from "./espn"
+import { isSameFirstName } from "./nicknames"
 import { calculateEspnFantasyPoints } from "./scoring"
 
 const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "v"])
@@ -93,10 +94,11 @@ const splitName = (normalized: string) => {
   return { first: parts[0] ?? "", last: parts.slice(1).join(" ") }
 }
 
-// Finds the player in one team's boxscore, most to least strict:
+// Finds the player in one team's boxscore:
 // 1. exact normalized name (firstName+familyName, or `name`)
-// 2. same last name + same first initial (when unambiguous)
-// 3. same last name when it is unique on that team ("Nic" vs "Nicolas")
+// 2. same surname and a compatible first name ("Nic" / "Nicolas"), if only
+//    one player fits
+// A shared surname alone is not enough: it could be a teammate.
 const findBoxscorePlayer = (players: any[], espnName: string) => {
   const target = normalizePlayerName(espnName)
   const exact = players.find((p) => boxscoreNames(p).includes(target))
@@ -105,17 +107,13 @@ const findBoxscorePlayer = (players: any[], espnName: string) => {
   const { first, last } = splitName(target)
   if (!first || !last) return undefined
 
-  const sameLast = players.filter((p) =>
-    boxscoreNames(p).some((n) => splitName(n).last === last)
+  const candidates = players.filter((p) =>
+    boxscoreNames(p).some((n) => {
+      const name = splitName(n)
+      return name.last === last && isSameFirstName(name.first, first, last)
+    })
   )
-  const initialMatch = sameLast.filter((p) =>
-    boxscoreNames(p).some(
-      (n) => splitName(n).last === last && splitName(n).first[0] === first[0]
-    )
-  )
-  if (initialMatch.length === 1) return initialMatch[0]
-  if (sameLast.length === 1) return sameLast[0]
-  return undefined
+  return candidates.length === 1 ? candidates[0] : undefined
 }
 
 const loggedMisses = new Set<string>()
