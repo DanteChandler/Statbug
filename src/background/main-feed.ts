@@ -9,9 +9,12 @@ import { buildBoxscorePayload } from "~nba/boxscore"
 import { pickDelayed } from "~shared/delay"
 import { simulator } from "~simulator"
 
-import { getBoxscore, logOncePerGame } from "./live-boxscore"
-import { sendToOverlay } from "./overlay-tab"
+import { getBoxscore, isFinal, logOncePerGame } from "./live-boxscore"
+import { isBarShowing, sendToOverlay } from "./overlay-tab"
 import { getLatencyMs } from "./tv-delay"
+
+// Longer than a few missed polls
+const STALE_MS = 15000
 
 let currentGameId = ""
 // Buffer to store historical API responses so we can artificially delay the broadcast
@@ -38,10 +41,12 @@ export const changeGame = (gameId: string) => {
 export const fetchGameData = async () => {
   // The user can switch games while a request is in flight
   const gameId = currentGameId
-  if (simulator.isRunning() || !gameId) return
+  if (simulator.isRunning() || !gameId || !isBarShowing()) return
 
   try {
     const { game, fetchedAt } = await getBoxscore(gameId)
+    // A finished game is only fetched again once a minute
+    if (isFinal(game) && dataBuffer.at(-1)?.timestamp === fetchedAt) return
 
     let actions: any[] = []
     try {
@@ -64,6 +69,19 @@ export const fetchGameData = async () => {
       console.error("Boxscore fetch failed", e)
     }
   }
+}
+
+// The bar was turned on. Data from before a break would show old stats until
+// the TV delay catches up, so drop it.
+export const resumeMainFeed = () => {
+  const last = dataBuffer.at(-1)
+  if (
+    last &&
+    last.payload.gameStatus !== 3 &&
+    Date.now() - last.timestamp > STALE_MS
+  )
+    dataBuffer = []
+  return fetchGameData()
 }
 
 // Broadcaster: runs every second, applies the user's latency delay

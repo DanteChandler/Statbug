@@ -9,7 +9,7 @@ import {
 import { setupKeepalive } from "./keepalive"
 import { broadcastMain, fetchGameData, restoreGame } from "./main-feed"
 import { handleMessage } from "./message-router"
-import { restoreOverlayTab } from "./overlay-tab"
+import { restoreOverlayTab, watchOverlayTab } from "./overlay-tab"
 import { setupNbaRequestHeaders } from "./request-headers"
 import { setLatencySeconds } from "./tv-delay"
 
@@ -18,12 +18,12 @@ setupNbaRequestHeaders()
 // Attempt to load saved preferences (game ID and sync delay) when the extension boots up
 try {
   chrome.storage.local.get(
-    ["selectedGameId", "delaySeconds", "overlayTargetTabId"],
+    ["selectedGameId", "delaySeconds", "overlayTargetTabId", "displayMode"],
     (result) => {
       if (result.selectedGameId) restoreGame(result.selectedGameId)
       if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
       if (typeof result.overlayTargetTabId === "number") {
-        restoreOverlayTab(result.overlayTargetTabId)
+        restoreOverlayTab(result.overlayTargetTabId, result.displayMode)
       }
     }
   )
@@ -33,6 +33,7 @@ try {
 
 chrome.runtime.onMessage.addListener(handleMessage)
 watchFantasySettings()
+watchOverlayTab()
 
 // One poll tick for both feeds. Main goes first so the fantasy sync can reuse
 // its boxscore response (same data, same timestamp) instead of fetching again.

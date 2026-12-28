@@ -8,6 +8,7 @@ import {
   liveRoutes,
   scoreboard
 } from "../helpers/background"
+import { createChromeMock } from "../helpers/chrome"
 import { nbaBoxscoreGame, nbaGame } from "../helpers/factories"
 
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms)
@@ -391,6 +392,172 @@ describe("overlay tab targeting", () => {
     await tick(3000)
     expect(store.overlayTargetTabId).toBeNull()
     expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("downloads", () => {
+  const on = (mode: string, tabId = 1) => ({
+    type: "SET_DISPLAY_MODE",
+    mode,
+    tabId
+  })
+  const everything = { ...fantasyOn, displayMode: "both", selectedGameId: "G1" }
+
+  it.each([
+    ["no tab has the overlay", { ...everything, overlayTargetTabId: null }],
+    ["the overlay is off", { ...everything, displayMode: "off" }]
+  ])("stop while %s", async (_when, stored) => {
+    const { fetchMock } = await bootBackground({
+      stored,
+      routes: liveRoutes()
+    })
+    await tick(60000)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("skip the selected game while only the sidebar is showing", async () => {
+    const { requests } = await bootWatching({
+      stored: { ...everything, displayMode: "fantasy" },
+      routes: liveRoutes()
+    })
+    await tick(20000)
+    expect(requests("playbyplay")).toEqual([])
+    expect(requests("todaysScoreboard").length).toBeGreaterThan(3)
+  })
+
+  it("stop when the overlay's tab is closed, even with nothing to send", async () => {
+    const { chrome, fetchMock, store } = await bootWatching({
+      stored: watching
+    })
+    expect(fetchMock).toHaveBeenCalled()
+    chrome.tabs.onRemoved.emit(2)
+    expect(store.overlayTargetTabId).toBe(1)
+    chrome.tabs.onRemoved.emit(1)
+    expect(store.overlayTargetTabId).toBeNull()
+    fetchMock.mockClear()
+    await tick(20000)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("start as soon as the overlay is turned on", async () => {
+    const { chrome, send, sent, requests } = await bootWatching({
+      stored: { ...everything, overlayTargetTabId: null },
+      routes: liveRoutes()
+    })
+    chrome.storage.local.set({ displayMode: "both" })
+    await send(on("both"))
+    await tick(1000)
+    expect(requests("playbyplay_G1")).toHaveLength(1)
+    expect(sent("UPDATE_BOXSCORE")).toHaveLength(1)
+    expect(sent("UPDATE_FANTASY").length).toBeGreaterThan(0)
+  })
+
+  it("stop and start with the display mode", async () => {
+    const { send, requests } = await bootWatching({
+      stored: watching,
+      routes: liveRoutes()
+    })
+    await send(on("off"))
+    const before = requests("G1").length
+    await tick(30000)
+    expect(requests("G1")).toHaveLength(before)
+    await send(on("statbug"))
+    await tick(10000)
+    expect(requests("playbyplay_G1").length).toBeGreaterThanOrEqual(4)
+  })
+
+  it("do not show old data after a break, and respect the TV delay", async () => {
+    const { routes, send, chrome } = await bootWatching({
+      stored: { ...watching, delaySeconds: 10 },
+      routes: { ...liveRoutes(), boxscore_G1: gameWithScore(82) }
+    })
+    await tick(15000)
+    await send(on("off"))
+    await tick(600000)
+    routes.boxscore_G1 = gameWithScore(99)
+    const shown: [number, number][] = []
+    chrome.tabs.sendMessage.mockImplementation(async (_tab, msg) => {
+      if (msg.type === "UPDATE_BOXSCORE")
+        shown.push([msg.homeTeam.score, Date.now() - msg.fetchedAt])
+    })
+    await send(on("statbug"))
+    await tick(30000)
+    expect(new Set(shown.map(([score]) => score))).toEqual(new Set([99]))
+    expect(Math.min(...shown.map(([, age]) => age))).toBeGreaterThanOrEqual(
+      10000
+    )
+  })
+
+  it("slow to once a minute when the game is over, and still show it", async () => {
+    const { routes, requests, sent } = await bootWatching({
+      stored: watching,
+      routes: liveRoutes()
+    })
+    routes.boxscore_G1 = gameWithScore(101, { gameStatus: 3 })
+    await tick(10000)
+    const before = requests("G1").length
+    await tick(120000)
+    // Two rounds of boxscore and play-by-play
+    expect(requests("G1").length - before).toBe(4)
+    expect(sent("UPDATE_BOXSCORE").at(-1)).toMatchObject({
+      gameStatus: 3,
+      homeTeam: { score: 101 }
+    })
+  })
+
+  it("forget a saved tab that no longer exists after a restart", async () => {
+    vi.resetModules()
+    const { chrome, store } = createChromeMock(watching)
+    chrome.tabs.get.mockRejectedValue(new Error("no tab"))
+    vi.stubGlobal("chrome", chrome)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({}, 404))
+    )
+    await import("~background")
+    await tick(0)
+    expect(store.overlayTargetTabId).toBeNull()
+  })
+
+  it("keep live fantasy stats behind the TV delay when another game is over", async () => {
+    // LeBron's game is live; Tatum's finished and is cached for a minute
+    const league = espnLeague()
+    league.teams[0].roster.entries.push({
+      lineupSlotId: 0,
+      playerPoolEntry: {
+        player: { id: 2, fullName: "Jamal Murray", proTeamId: 7 }
+      }
+    })
+    const { chrome, routes } = await bootBackground({
+      stored: { ...fantasyOn, delaySeconds: 20 },
+      routes: {
+        ...liveRoutes(),
+        "fantasy.espn.com": league,
+        todaysScoreboard: scoreboard([
+          nbaGame(),
+          nbaGame({
+            gameId: "G9",
+            gameStatus: 3,
+            homeTeam: { teamTricode: "DEN" },
+            awayTeam: { teamTricode: "PHX" }
+          })
+        ]),
+        boxscore_G9: { game: nbaBoxscoreGame({ gameStatus: 3 }) }
+      }
+    })
+    const first = vi.fn()
+    chrome.tabs.sendMessage.mockImplementation(async (_tab, msg) => {
+      if (msg.type === "UPDATE_FANTASY" && msg.players[0].fpts === 40)
+        first(Date.now())
+    })
+    await tick(40000)
+    const updated = nbaBoxscoreGame()
+    updated.homeTeam.players[0].statistics.points = 40
+    routes.boxscore_G1 = { game: updated }
+    const changedAt = Date.now()
+    await tick(40000)
+    expect(first).toHaveBeenCalled()
+    expect(first.mock.calls[0][0] - changedAt).toBeGreaterThanOrEqual(20000)
   })
 })
 

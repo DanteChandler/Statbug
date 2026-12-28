@@ -14,6 +14,7 @@ import {
   getOverlayTab,
   sendModeToTab,
   sendToOverlay,
+  setOverlayMode,
   setOverlayTab
 } from "./overlay-tab"
 
@@ -24,6 +25,7 @@ export const startSimulation = (targetTabId: number | undefined) => {
     const mode = getFantasyMode()
     const keepMode = mode === "fantasy" || mode === "both"
     setOverlayTab(targetTabId, keepMode ? {} : { displayMode: "statbug" })
+    setOverlayMode(keepMode ? mode : "statbug")
     clearOtherTabs(targetTabId)
     sendModeToTab(targetTabId, keepMode ? mode : "statbug")
   }
