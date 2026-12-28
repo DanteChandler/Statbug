@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { abbreviateName, isClutchTime, sortFantasyPlayers } from "./fantasy"
+import { formatPeriodClock } from "./format"
 import { normalizeDisplayMode } from "./settings"
 import type {
   DisplayMode,
@@ -11,6 +12,33 @@ import type {
 } from "./types"
 
 const STORAGE_COLLAPSED_KEY = "fantasySidebarCollapsed"
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+]
+
+// "2026-11-01" -> "Nov 1" (parsed from the string, so no timezone drift)
+const formatSlateDate = (key: string): string => {
+  const [, m, d] = key.split("-").map(Number)
+  return MONTHS[m - 1] && d ? `${MONTHS[m - 1]} ${d}` : key
+}
+
+// Today's date in US Eastern ("YYYY-MM-DD"), the clock NBA.com rolls over on
+const todayInEastern = (): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(
+    new Date()
+  )
 
 // Message shown when the sidebar has nothing to list
 const statusMessage = (
@@ -52,16 +80,16 @@ const statusMessage = (
   }
 }
 
-const pillStyle = (p: FantasyPlayer) => {
-  if (p.status === "live") {
-    const clutch = isClutchTime(p.statusText)
+const pillStyle = (status: FantasyPlayer["status"], statusText: string) => {
+  if (status === "live") {
+    const clutch = isClutchTime(statusText)
     return {
       color: clutch ? "#ff4757" : "#00ff00",
       background: clutch ? "rgba(255,71,87,0.15)" : "rgba(0,255,0,0.12)",
       border: `1px solid ${clutch ? "#ff4757" : "#00ff00"}`
     }
   }
-  if (p.status === "final")
+  if (status === "final")
     return {
       color: "rgba(255,255,255,0.55)",
       background: "rgba(255,255,255,0.08)",
@@ -74,7 +102,13 @@ const pillStyle = (p: FantasyPlayer) => {
   }
 }
 
-const PlayerCard = ({ p }: { p: FantasyPlayer }) => {
+const PlayerCard = ({
+  p,
+  statusText
+}: {
+  p: FantasyPlayer
+  statusText: string
+}) => {
   const fouls = p.stats.fouls
   const accent =
     p.status === "live"
@@ -133,9 +167,10 @@ const PlayerCard = ({ p }: { p: FantasyPlayer }) => {
             borderRadius: "3px",
             padding: "1px 4px",
             lineHeight: 1.2,
-            ...pillStyle(p)
+            fontVariantNumeric: "tabular-nums",
+            ...pillStyle(p.status, statusText)
           }}>
-          {p.statusText}
+          {statusText}
         </span>
       </div>
 
@@ -202,8 +237,25 @@ export default function FantasySidebar() {
   const [status, setStatus] = useState<FantasyStatus | null>(null)
   const [players, setPlayers] = useState<FantasyPlayer[]>([])
   const [collapsed, setCollapsed] = useState(false)
+  const [scoreboardDate, setScoreboardDate] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
   // Height of the top Statbug bar, so the sidebar sits below it in "both" mode
   const [topOffset, setTopOffset] = useState(0)
+  // Local 1s tick for live game clocks, anchored to each new snapshot
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const lastSnapUpdatedAtRef = useRef<number | null>(null)
+  const clockAnchorsRef = useRef<
+    Map<
+      string,
+      {
+        period: number
+        seconds: number
+        receivedAt: number
+        running: boolean
+        lastRaw: number
+      }
+    >
+  >(new Map())
 
   const visible = displayMode === "fantasy" || displayMode === "both"
 
@@ -238,8 +290,47 @@ export default function FantasySidebar() {
     const apply = (snap: FantasySnapshot | null | undefined) => {
       if (!snap) return
       setStatus(snap.status)
+      setRefreshing(false)
+      // Error snapshots carry no date, so keep the last known one
+      if (snap.scoreboardDate) setScoreboardDate(snap.scoreboardDate)
       // Keep the last good list when a later refresh errors
-      if (snap.status.state === "ok") setPlayers(snap.players)
+      if (snap.status.state === "ok") {
+        // Ignore 1s duplicate broadcasts of the same snapshot so we don't
+        // re-anchor running clocks as stopped
+        if (snap.updatedAt !== lastSnapUpdatedAtRef.current) {
+          lastSnapUpdatedAtRef.current = snap.updatedAt
+          const now = Date.now()
+          const anchors = clockAnchorsRef.current
+          const liveGameIds = new Set<string>()
+          for (const p of snap.players) {
+            if (
+              p.status === "live" &&
+              typeof p.period === "number" &&
+              typeof p.clockSeconds === "number" &&
+              p.clockSeconds > 0
+            ) {
+              liveGameIds.add(p.gameId)
+              const prev = anchors.get(p.gameId)
+              const changed =
+                !prev ||
+                prev.period !== p.period ||
+                prev.lastRaw !== p.clockSeconds
+              anchors.set(p.gameId, {
+                period: p.period,
+                seconds: p.clockSeconds,
+                receivedAt: now,
+                running: changed,
+                lastRaw: p.clockSeconds
+              })
+            }
+          }
+          for (const gid of Array.from(anchors.keys())) {
+            if (!liveGameIds.has(gid)) anchors.delete(gid)
+          }
+          setNowMs(now)
+        }
+        setPlayers(snap.players)
+      }
     }
 
     const onMessage = (msg: any) => {
@@ -248,8 +339,11 @@ export default function FantasySidebar() {
       else if (msg?.type === "UPDATE_FANTASY") apply(msg as FantasySnapshot)
       else if (msg?.type === "RESET_FANTASY") {
         // Simulator stopped: drop mock cards until real data arrives
+        lastSnapUpdatedAtRef.current = null
+        clockAnchorsRef.current.clear()
         setPlayers([])
         setStatus(null)
+        setScoreboardDate(null)
       }
     }
     chrome.runtime.onMessage.addListener(onMessage)
@@ -295,9 +389,60 @@ export default function FantasySidebar() {
   }
 
   const sorted = useMemo(() => sortFantasyPlayers(players), [players])
+  const hasLiveGames = useMemo(
+    () => sorted.some((p) => p.status === "live"),
+    [sorted]
+  )
+
+  // Tick live clocks locally once per second so they don't jump only on 5s polls
+  useEffect(() => {
+    if (!visible || !hasLiveGames) return
+    const id = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [visible, hasLiveGames])
+
+  const liveStatusText = (p: FantasyPlayer): string => {
+    if (p.status !== "live") return p.statusText
+    const anchor = clockAnchorsRef.current.get(p.gameId)
+    if (!anchor || !anchor.running) return p.statusText
+    const secs = Math.max(
+      0,
+      anchor.seconds - (nowMs - anchor.receivedAt) / 1000
+    )
+    return formatPeriodClock(anchor.period, secs)
+  }
+
+  // Ask the background for a fresh roster whenever the sidebar becomes visible
+  // (page load in fantasy/both mode, or switching the mode to fantasy/both)
+  useEffect(() => {
+    if (!visible) return
+    try {
+      chrome.runtime.sendMessage(
+        { type: "REFRESH_FANTASY", source: "auto" },
+        () => void chrome.runtime.lastError
+      )
+    } catch {}
+  }, [visible])
+
+  const handleRefresh = () => {
+    setRefreshing(true)
+    const stop = () => setRefreshing(false)
+    setTimeout(stop, 4000)
+    try {
+      chrome.runtime.sendMessage(
+        { type: "REFRESH_FANTASY", source: "manual" },
+        (res) => {
+          if (chrome.runtime.lastError || !res?.ok) stop()
+        }
+      )
+    } catch {
+      stop()
+    }
+  }
 
   if (!visible) return null
 
+  const slateIsStale = !!scoreboardDate && scoreboardDate !== todayInEastern()
   const message = statusMessage(status, !!espnConfig, sorted.length > 0)
   const maxHeight = `calc(100vh - ${topOffset}px)`
 
@@ -354,14 +499,55 @@ export default function FantasySidebar() {
         }}>
         <div
           style={{
-            padding: "5px 7px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "4px",
+            padding: "4px 7px",
             fontSize: "8px",
             fontWeight: 900,
             letterSpacing: "0.8px",
             color: "#00ff00",
             borderBottom: "1px solid rgba(255,255,255,0.12)"
           }}>
-          FANTASY
+          <span>
+            FANTASY
+            {scoreboardDate && (
+              <span
+                title={
+                  slateIsStale
+                    ? `NBA.com is still serving ${formatSlateDate(scoreboardDate)}'s slate (it hasn't rolled over to today's ET date yet)`
+                    : `NBA.com slate: ${formatSlateDate(scoreboardDate)}`
+                }
+                style={{
+                  marginLeft: "4px",
+                  fontWeight: 700,
+                  letterSpacing: 0,
+                  color: slateIsStale ? "#ffb020" : "rgba(255,255,255,0.5)"
+                }}>
+                · {formatSlateDate(scoreboardDate)}
+              </span>
+            )}
+          </span>
+          <button
+            onClick={handleRefresh}
+            title="Refresh roster and scores now"
+            style={{
+              padding: 0,
+              width: "14px",
+              height: "14px",
+              border: "none",
+              background: "transparent",
+              color: "rgba(255,255,255,0.6)",
+              fontSize: "12px",
+              lineHeight: 1,
+              cursor: "pointer",
+              animation: refreshing
+                ? "statbugFantasySpin 0.8s linear infinite"
+                : "none"
+            }}>
+            ↻
+          </button>
         </div>
 
         {message && (
@@ -386,13 +572,14 @@ export default function FantasySidebar() {
         )}
 
         {sorted.map((p) => (
-          <PlayerCard key={p.espnId} p={p} />
+          <PlayerCard key={p.espnId} p={p} statusText={liveStatusText(p)} />
         ))}
       </div>
 
       <style>{`
         .statbug-fantasy-scroll { scrollbar-width: none; -ms-overflow-style: none; }
         .statbug-fantasy-scroll::-webkit-scrollbar { display: none; }
+        @keyframes statbugFantasySpin { to { transform: rotate(360deg); } }
       `}</style>
     </div>
   )

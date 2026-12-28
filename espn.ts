@@ -35,9 +35,11 @@ export const ESPN_TEAM_ID_TO_NBA_TRICODE: Record<number, string> = {
   30: "CHA"
 }
 
-// Lineup slots: 0-11 are active starting slots, 12 is Bench, 13 is IR.
+// Lineup slots: 0-11 are active starting slots, 12 is Bench, 13/14 are IR.
 export const BENCH_SLOT = 12
-export const IR_SLOT = 13
+export const IR_SLOTS = new Set([13, 14])
+
+let loggedRosterShape = false
 
 export const buildRosterUrl = ({ seasonId, leagueId, teamId }: EspnConfig) =>
   `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${seasonId}/segments/0/leagues/${leagueId}?forTeamId=${teamId}&view=mRoster`
@@ -67,11 +69,27 @@ export const parseActiveRoster = (
     })
   }
 
-  const entries: any[] = team.roster?.entries || []
+  // Prefer the explicit current-scoring-period roster when ESPN includes it
+  const useCurrent = Array.isArray(team.rosterForCurrentScoringPeriod?.entries)
+  const entries: any[] = useCurrent
+    ? team.rosterForCurrentScoringPeriod.entries
+    : team.roster?.entries || []
+
+  if (!loggedRosterShape) {
+    loggedRosterShape = true
+    const slotCounts: Record<number, number> = {}
+    for (const e of entries)
+      slotCounts[e?.lineupSlotId] = (slotCounts[e?.lineupSlotId] || 0) + 1
+    console.debug(
+      `[Statbug] ESPN roster source: ${useCurrent ? "rosterForCurrentScoringPeriod" : "roster"}; lineupSlotId counts:`,
+      slotCounts
+    )
+  }
+
   const result: EspnRosterEntry[] = []
   for (const entry of entries) {
     const slot = entry?.lineupSlotId
-    if (typeof slot !== "number" || slot === BENCH_SLOT || slot === IR_SLOT)
+    if (typeof slot !== "number" || slot === BENCH_SLOT || IR_SLOTS.has(slot))
       continue
     if (slot < 0 || slot > 11) {
       console.warn(`[Statbug] Unexpected ESPN lineupSlotId ${slot}; skipping.`)
@@ -98,7 +116,9 @@ export const fetchEspnRoster = async (
   try {
     res = await fetch(buildRosterUrl(config), {
       method: "GET",
-      credentials: "include"
+      credentials: "include",
+      // Never serve a stale cached roster after a lineup change on ESPN
+      cache: "no-store"
     })
   } catch (err) {
     throw new EspnFetchError({
@@ -138,4 +158,3 @@ export const fetchEspnRoster = async (
   }
   return parseActiveRoster(json, config.teamId)
 }
-

@@ -2,6 +2,7 @@
 // Simulates live game ticks with scoring, rebounds, assists, steals, blocks, and foul trouble.
 
 import { calculateEspnFantasyPoints } from "./fantasy"
+import { parseIsoClockSeconds } from "./format"
 import { formatLive, formatTipoff } from "./matcher"
 import type { FantasyPlayer, FantasySnapshot } from "./types"
 
@@ -406,6 +407,12 @@ const todayAt = (hour: number, minute: number) => {
   return d.toISOString()
 }
 
+// Today's local date as "YYYY-MM-DD"
+const localDateKey = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
 export class GameSimulator {
   private tickIndex = 0
   private lalPlayers = createInitialLalPlayers()
@@ -593,7 +600,8 @@ export class GameSimulator {
       status: FantasyPlayer["status"],
       statusText: string,
       tipoffUtc: string,
-      s: SimLine
+      s: SimLine,
+      clockInfo?: { period: number; clockSeconds: number }
     ): FantasyPlayer => {
       const stats = {
         pts: s.pts,
@@ -617,6 +625,7 @@ export class GameSimulator {
         gameId,
         status,
         statusText,
+        ...(clockInfo ?? {}),
         tipoffUtc,
         matched: true,
         stats,
@@ -624,6 +633,7 @@ export class GameSimulator {
       }
     }
 
+    const mainSeconds = parseIsoClockSeconds(mainClock) ?? 0
     const main = (
       espnId: number,
       name: string,
@@ -639,10 +649,13 @@ export class GameSimulator {
         "live",
         mainStatus,
         todayAt(19, 0),
-        pool.find((p) => p.id === id)!
+        pool.find((p) => p.id === id)!,
+        { period: 4, clockSeconds: mainSeconds }
       )
 
     const finalLine = (l: Partial<SimLine>) => line(l)
+    const otSeconds = Math.max(0, 45 - 4 * step)
+    const q3Seconds = Math.max(0, 402 - 30 * step)
 
     // Deliberately unsorted: the sidebar's own sorting is what's under test
     const players: FantasyPlayer[] = [
@@ -652,9 +665,10 @@ export class GameSimulator {
         "MIL",
         "SIM-OT",
         "live",
-        formatLive(toIsoClock(45 - 4 * step), 5),
+        formatLive(toIsoClock(otSeconds), 5),
         todayAt(18, 0),
-        this.otherLive.giannis
+        this.otherLive.giannis,
+        { period: 5, clockSeconds: otSeconds }
       ),
       make(
         9006,
@@ -729,9 +743,10 @@ export class GameSimulator {
         "DEN",
         "SIM-Q3",
         "live",
-        formatLive(toIsoClock(402 - 30 * step), 3),
+        formatLive(toIsoClock(q3Seconds), 3),
         todayAt(18, 30),
-        this.otherLive.jokic
+        this.otherLive.jokic,
+        { period: 3, clockSeconds: q3Seconds }
       ),
       main(9002, "Jayson Tatum", "BOS", this.bosPlayers, "1628369"),
       main(9009, "Jaylen Brown", "BOS", this.bosPlayers, "1627759")
@@ -741,7 +756,8 @@ export class GameSimulator {
       type: "UPDATE_FANTASY",
       status: { state: "ok" },
       players,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      scoreboardDate: localDateKey()
     }
   }
 

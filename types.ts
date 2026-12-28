@@ -54,6 +54,9 @@ export type FantasyPlayer = {
   status: FantasyGameStatus
   // "7:30 PM" | "Q3 4:12" | "FINAL"
   statusText: string
+  // Live games with a running clock: lets the sidebar tick the clock locally
+  period?: number
+  clockSeconds?: number
   // ISO tip-off time, used for sorting upcoming games
   tipoffUtc: string
   // false when the player could not be found in the NBA boxscore
@@ -79,4 +82,6 @@ export type FantasySnapshot = {
   status: FantasyStatus
   players: FantasyPlayer[]
   updatedAt: number
+  // NBA.com scoreboard slate date ("YYYY-MM-DD"), shown in the sidebar header
+  scoreboardDate?: string
 }

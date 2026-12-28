@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { calculateEspnFantasyPoints } from "./fantasy"
 import FantasySidebar from "./FantasySidebar"
+import { formatMinutes } from "./format"
 import { normalizeDisplayMode, normalizeFourthStatMode } from "./settings"
 import type { DisplayMode, FourthStatMode } from "./types"
 
@@ -228,6 +229,12 @@ function StatbugBar() {
       }
       if (msg.type !== "UPDATE_BOXSCORE") return
 
+      // The background re-sends the current snapshot every second; only the
+      // first copy is new data. Re-processing duplicates would re-anchor the
+      // local game clock as "stopped" and freeze it between polls.
+      if (msg.fetchedAt && prevDataRef.current?.fetchedAt === msg.fetchedAt)
+        return
+
       const prev = prevDataRef.current
 
       if (prev) {
@@ -338,6 +345,21 @@ function StatbugBar() {
       : 1
     const compactPx = (value: number) =>
       `${Number((value * compactScale).toFixed(1))}px`
+
+    // Wide layout: the 10 cards share the window equally, so the text column
+    // is roughly (window / 10) minus accent bar, headshot, chevron and padding.
+    // When it gets narrow, use short labels and scale the fonts down.
+    const wideTextColWidth = windowWidth / 10 - 3 - 55 - 14 - 8
+    const tight = !isCompact && wideTextColWidth < 104
+    const wideScale = tight
+      ? Math.max(0.72, Math.min(1, wideTextColWidth / 96))
+      : 1
+    const wpx = (value: number) => `${Number((value * wideScale).toFixed(1))}px`
+    // "FPTS" is the only 4th-slot label longer than 3 characters
+    const shortLabel = (label: string) =>
+      label === "FPTS" && (tight || (isCompact && windowWidth < 900))
+        ? "FP"
+        : label
 
     const TimeoutDots = ({ count }: { count: number }) => (
       <div style={{ display: "flex", gap: "3px", alignItems: "center" }}>
@@ -612,8 +634,12 @@ function StatbugBar() {
               <div
                 style={{
                   display: "flex",
-                  gap: compactPx(3),
+                  gap: compactPx(4),
                   alignItems: "baseline",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                  maxWidth: "100%",
+                  fontVariantNumeric: "tabular-nums",
                   padding: `${compactPx(1)} ${compactPx(2)} 0`
                 }}>
                 <span
@@ -666,8 +692,12 @@ function StatbugBar() {
               <div
                 style={{
                   display: "flex",
-                  gap: compactPx(3),
+                  gap: compactPx(4),
                   alignItems: "baseline",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                  maxWidth: "100%",
+                  fontVariantNumeric: "tabular-nums",
                   padding: `0 ${compactPx(2)}`
                 }}>
                 <span
@@ -708,7 +738,7 @@ function StatbugBar() {
                     color: "rgba(255,255,255,0.5)",
                     fontWeight: 700
                   }}>
-                  {fourthStat.label}
+                  {shortLabel(fourthStat.label)}
                 </span>
               </div>
 
@@ -730,7 +760,16 @@ function StatbugBar() {
                     gap: `${compactPx(2)} ${compactPx(6)}`
                   }}>
                   {[
-                    { label: "MIN", value: p.min },
+                    { label: "MIN", value: formatMinutes(p.min) },
+                    // FPTS stays inspectable when the 4th slot shows PF
+                    ...(fourthStatMode === "fouls"
+                      ? [
+                          {
+                            label: "FPTS",
+                            value: calculateEspnFantasyPoints(p)
+                          }
+                        ]
+                      : []),
                     { label: "FG", value: `${p.fgm}/${p.fga}` },
                     { label: "3PT", value: `${p.tpm}/${p.tpa}` },
                     { label: "FT", value: `${p.ftm}/${p.fta}` },
@@ -894,6 +933,7 @@ function StatbugBar() {
                   paddingLeft: "5px",
                   paddingRight: "3px",
                   minWidth: 0,
+                  overflow: "hidden",
                   flex: 1,
                   gap: "2px"
                 }}>
@@ -918,12 +958,15 @@ function StatbugBar() {
                 <div
                   style={{
                     display: "flex",
-                    gap: "4px",
-                    alignItems: "baseline"
+                    gap: `${4 * wideScale}px`,
+                    alignItems: "baseline",
+                    whiteSpace: "nowrap",
+                    minWidth: 0,
+                    fontVariantNumeric: "tabular-nums"
                   }}>
                   <span
                     style={{
-                      fontSize: "18px",
+                      fontSize: wpx(18),
                       fontWeight: 900,
                       color: isScorer ? "#00ff00" : "white",
                       lineHeight: 1,
@@ -934,16 +977,16 @@ function StatbugBar() {
                   </span>
                   <span
                     style={{
-                      fontSize: "9px",
+                      fontSize: wpx(9),
                       color: "rgba(255,255,255,0.55)",
                       fontWeight: 700,
-                      marginRight: "2px"
+                      marginRight: tight ? "1px" : "3px"
                     }}>
-                    PTS
+                    {tight ? "P" : "PTS"}
                   </span>
                   <span
                     style={{
-                      fontSize: "15px",
+                      fontSize: wpx(15),
                       fontWeight: 800,
                       lineHeight: 1,
                       color: isRebFlash ? "#b45cff" : "rgba(255,255,255,0.9)",
@@ -956,11 +999,11 @@ function StatbugBar() {
                   </span>
                   <span
                     style={{
-                      fontSize: "9px",
+                      fontSize: wpx(9),
                       color: "rgba(255,255,255,0.55)",
                       fontWeight: 700
                     }}>
-                    REB
+                    {tight ? "R" : "REB"}
                   </span>
                 </div>
 
@@ -968,12 +1011,15 @@ function StatbugBar() {
                 <div
                   style={{
                     display: "flex",
-                    gap: "4px",
-                    alignItems: "baseline"
+                    gap: `${4 * wideScale}px`,
+                    alignItems: "baseline",
+                    whiteSpace: "nowrap",
+                    minWidth: 0,
+                    fontVariantNumeric: "tabular-nums"
                   }}>
                   <span
                     style={{
-                      fontSize: "15px",
+                      fontSize: wpx(15),
                       fontWeight: 800,
                       lineHeight: 1,
                       color: isAstFlash ? "#00ccff" : "rgba(255,255,255,0.9)",
@@ -986,16 +1032,16 @@ function StatbugBar() {
                   </span>
                   <span
                     style={{
-                      fontSize: "9px",
+                      fontSize: wpx(9),
                       color: "rgba(255,255,255,0.55)",
                       fontWeight: 700,
-                      marginRight: "2px"
+                      marginRight: tight ? "1px" : "3px"
                     }}>
-                    AST
+                    {tight ? "A" : "AST"}
                   </span>
                   <span
                     style={{
-                      fontSize: "15px",
+                      fontSize: wpx(15),
                       fontWeight: 800,
                       lineHeight: 1,
                       color: fourthStat.color,
@@ -1006,11 +1052,11 @@ function StatbugBar() {
                   </span>
                   <span
                     style={{
-                      fontSize: "9px",
+                      fontSize: wpx(9),
                       color: "rgba(255,255,255,0.55)",
                       fontWeight: 700
                     }}>
-                    {fourthStat.label}
+                    {shortLabel(fourthStat.label)}
                   </span>
                 </div>
               </div>
@@ -1048,7 +1094,16 @@ function StatbugBar() {
                   gap: "3px 8px"
                 }}>
                 {[
-                  { label: "MIN", value: p.min },
+                  { label: "MIN", value: formatMinutes(p.min) },
+                  // FPTS stays inspectable when the 4th slot shows PF
+                  ...(fourthStatMode === "fouls"
+                    ? [
+                        {
+                          label: "FPTS",
+                          value: calculateEspnFantasyPoints(p)
+                        }
+                      ]
+                    : []),
                   { label: "FG", value: `${p.fgm}/${p.fga}` },
                   { label: "3PT", value: `${p.tpm}/${p.tpa}` },
                   { label: "FT", value: `${p.ftm}/${p.fta}` },
@@ -1334,32 +1389,32 @@ function StatbugBar() {
         <style>{`
           @keyframes ptsPulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.3); color: #00ff00; }
+            40% { transform: scale(1.18); color: #00ff00; }
             100% { transform: scale(1); }
           }
           @keyframes statGreenPulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.25); color: #00ff00; text-shadow: 0 0 8px #00ff00; }
+            40% { transform: scale(1.15); color: #00ff00; text-shadow: 0 0 8px #00ff00; }
             100% { transform: scale(1); }
           }
           @keyframes statPurplePulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.25); color: #b45cff; text-shadow: 0 0 8px #b45cff; }
+            40% { transform: scale(1.15); color: #b45cff; text-shadow: 0 0 8px #b45cff; }
             100% { transform: scale(1); }
           }
           @keyframes statRedPulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.25); color: #ff4757; text-shadow: 0 0 8px #ff4757; }
+            40% { transform: scale(1.15); color: #ff4757; text-shadow: 0 0 8px #ff4757; }
             100% { transform: scale(1); }
           }
           @keyframes statYellowPulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.25); color: #ffdd00; text-shadow: 0 0 8px #ffdd00; }
+            40% { transform: scale(1.15); color: #ffdd00; text-shadow: 0 0 8px #ffdd00; }
             100% { transform: scale(1); }
           }
           @keyframes statBluePulse {
             0% { transform: scale(1); }
-            40% { transform: scale(1.25); color: #00ccff; text-shadow: 0 0 8px #00ccff; }
+            40% { transform: scale(1.15); color: #00ccff; text-shadow: 0 0 8px #00ccff; }
             100% { transform: scale(1); }
           }
         `}</style>
@@ -1374,6 +1429,90 @@ function StatbugBar() {
 // HTML5 fullscreen. The sidebar is a sibling so it renders even when no game
 // is selected (the top bar returns null without boxscore data).
 export default function StatbugOverlay() {
+  const [keepaliveActive, setKeepaliveActive] = useState(false)
+
+  useEffect(() => {
+    try {
+      chrome.storage.local.get(["displayMode"], (result) => {
+        setKeepaliveActive(normalizeDisplayMode(result.displayMode) !== "off")
+      })
+    } catch {}
+
+    const onStorage = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === "local" && changes.displayMode) {
+        setKeepaliveActive(
+          normalizeDisplayMode(changes.displayMode.newValue) !== "off"
+        )
+      }
+    }
+    const onMessage = (msg: any) => {
+      if (msg?.type === "SET_DISPLAY_MODE") {
+        setKeepaliveActive(normalizeDisplayMode(msg.mode) !== "off")
+      }
+    }
+    chrome.storage.onChanged.addListener(onStorage)
+    chrome.runtime.onMessage.addListener(onMessage)
+    return () => {
+      chrome.storage.onChanged.removeListener(onStorage)
+      chrome.runtime.onMessage.removeListener(onMessage)
+    }
+  }, [])
+
+  // Keep the MV3 service worker awake while an overlay is active so its
+  // 5s polling intervals don't get killed after 30s of idle time.
+  useEffect(() => {
+    if (!keepaliveActive) return
+
+    let disposed = false
+    let port: chrome.runtime.Port | null = null
+    let pingTimer: ReturnType<typeof setInterval> | null = null
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearTimers = () => {
+      if (pingTimer) {
+        clearInterval(pingTimer)
+        pingTimer = null
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+      }
+    }
+
+    const connect = () => {
+      if (disposed) return
+      clearTimers()
+      try {
+        port = chrome.runtime.connect({ name: "statbug-keepalive" })
+        port.onDisconnect.addListener(() => {
+          port = null
+          clearTimers()
+          if (!disposed) reconnectTimer = setTimeout(connect, 1000)
+        })
+        pingTimer = setInterval(() => {
+          try {
+            port?.postMessage({ type: "PING" })
+          } catch {}
+        }, 20000)
+      } catch {
+        if (!disposed) reconnectTimer = setTimeout(connect, 3000)
+      }
+    }
+
+    connect()
+    return () => {
+      disposed = true
+      clearTimers()
+      try {
+        port?.disconnect()
+      } catch {}
+      port = null
+    }
+  }, [keepaliveActive])
+
   return (
     <>
       <StatbugBar />

@@ -589,6 +589,10 @@ export default function GameSelectorPopup() {
         <h3 style={{ margin: "0 0 8px 0", fontSize: "14px", color: "#00ff00" }}>
           ESPN Fantasy Team
         </h3>
+        <p style={{ fontSize: "11px", color: "#888", margin: "0 0 8px 0" }}>
+          Adding your team URL lets Statbug use your existing ESPN login to
+          read your roster. Your ESPN data is never sent to the developer.
+        </p>
         <input
           type="text"
           value={espnLeagueUrl}

@@ -1,8 +1,10 @@
+import { pickDelayed } from "./delay"
 import {
   ESPN_TEAM_ID_TO_NBA_TRICODE,
   EspnFetchError,
   fetchEspnRoster
 } from "./espn"
+import { formatMinutes } from "./format"
 import { matchRosterToGames } from "./matcher"
 import { simulator } from "./simulator"
 import type {
@@ -64,7 +66,9 @@ const setupNbaRequestHeaders = () => {
           condition: {
             regexFilter:
               "^https://(cdn\\.nba\\.com/static/json|nba-prod-us-east-1-mediaops-stats\\.s3\\.amazonaws\\.com/NBA)/",
-            resourceTypes: [DNR_RESOURCE_XHR]
+            resourceTypes: [DNR_RESOURCE_XHR],
+            // Only rewrite Statbug's own requests, never those of web pages
+            initiatorDomains: [chrome.runtime.id]
           }
         }
       ]
@@ -307,6 +311,38 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true
   }
 
+  // Forces an immediate roster + scoreboard sync (manual ↻ or sidebar mount)
+  if (msg.type === "REFRESH_FANTASY") {
+    if (simulator.isRunning()) {
+      pushSimulatedFantasy()
+      sendResponse({ ok: true })
+      return true
+    }
+    if (!fantasyEnabled()) {
+      sendResponse({ ok: false })
+      return true
+    }
+    // Automatic requests (sidebar mounting in several tabs) are throttled;
+    // the manual button always goes through.
+    if (msg.source !== "manual") {
+      if (Date.now() - lastAutoRefreshAt < AUTO_REFRESH_COOLDOWN_MS) {
+        sendResponse({ ok: true, throttled: true })
+        return true
+      }
+      lastAutoRefreshAt = Date.now()
+    }
+    if (fantasySyncing) {
+      fantasyRefreshQueued = true
+      fantasyImmediateNext = true
+    } else {
+      cachedRoster = null
+      rosterFetchedAt = 0
+      fetchFantasyData({ immediate: true })
+    }
+    sendResponse({ ok: true })
+    return true
+  }
+
   // Latest (TV-delayed) fantasy snapshot, for the sidebar to hydrate on mount
   if (msg.type === "GET_FANTASY") {
     sendResponse({
@@ -333,9 +369,7 @@ const getOnCourtPlayers = (team: any) => {
       reb: p.statistics.reboundsTotal,
       ast: p.statistics.assists,
       fouls: p.statistics.foulsPersonal,
-      min:
-        p.statistics.minutesCalculated?.replace("PT", "").replace("M", "") ??
-        "0",
+      min: formatMinutes(p.statistics.minutes, p.statistics.minutesCalculated),
       fgm: p.statistics.fieldGoalsMade,
       fga: p.statistics.fieldGoalsAttempted,
       tpm: p.statistics.threePointersMade,
@@ -381,13 +415,37 @@ const getTeamStats = (team: any) => ({
   foulsTeam: team.statistics.foulsTeam
 })
 
+// Shared boxscore fetch: the main Statbug poll and the fantasy sync both go
+// through here, so they reuse one response (2s de-dupe) and share the exact
+// same `fetchedAt` timestamp. That keeps both delay buffers on the same moment.
+const BOX_CACHE_TTL_MS = 2000
+const boxCache = new Map<string, { game: any; fetchedAt: number }>()
+const boxInflight = new Map<string, Promise<{ game: any; fetchedAt: number }>>()
+
+const getBoxscore = (gameId: string) => {
+  const cached = boxCache.get(gameId)
+  if (cached && Date.now() - cached.fetchedAt < BOX_CACHE_TTL_MS)
+    return Promise.resolve(cached)
+  const pending = boxInflight.get(gameId)
+  if (pending) return pending
+
+  const request = fetchJsonFromCandidates(boxscoreUrls(gameId))
+    .then((data) => {
+      const entry = { game: data.game, fetchedAt: Date.now() }
+      boxCache.set(gameId, entry)
+      return entry
+    })
+    .finally(() => boxInflight.delete(gameId))
+  boxInflight.set(gameId, request)
+  return request
+}
+
 // Main function to pull live data from NBA's static CDN
 const fetchGameData = async () => {
   if (simulator.isRunning() || !CURRENT_GAME_ID) return
 
   try {
-    const boxData = await fetchJsonFromCandidates(boxscoreUrls(CURRENT_GAME_ID))
-    const game = boxData.game
+    const { game, fetchedAt } = await getBoxscore(CURRENT_GAME_ID)
 
     let actions: any[] = []
     try {
@@ -424,6 +482,9 @@ const fetchGameData = async () => {
 
     const payload = {
       type: "UPDATE_BOXSCORE",
+      // Identifies this data fetch so the overlay can ignore the 1s re-sends
+      // of the same snapshot (otherwise its local game clock would freeze)
+      fetchedAt,
       clock: game.gameClock,
       period: game.period,
       gameStatus: game.gameStatus,
@@ -454,7 +515,7 @@ const fetchGameData = async () => {
       }
     }
 
-    dataBuffer.push({ timestamp: Date.now(), payload })
+    dataBuffer.push({ timestamp: fetchedAt, payload })
     if (dataBuffer.length > 120) dataBuffer.shift()
   } catch (e) {
     if (isNotYetAvailable(e)) {
@@ -467,29 +528,24 @@ const fetchGameData = async () => {
 }
 
 // Broadcaster: runs every second, applies the user's latency delay
-setInterval(() => {
+const broadcastMain = () => {
   if (simulator.isRunning()) return
-  if (dataBuffer.length === 0) return
-  const targetTime = Date.now() - latencyDelayMs
-  let closestPayload = dataBuffer[0].payload
-  let smallestDiff = Infinity
-  for (const item of dataBuffer) {
-    const diff = Math.abs(item.timestamp - targetTime)
-    if (diff < smallestDiff) {
-      smallestDiff = diff
-      closestPayload = item.payload
-    }
-  }
+  const item = pickDelayed(dataBuffer, latencyDelayMs)
+  if (!item) return
   if (overlayTargetTabId) {
-    chrome.tabs.sendMessage(overlayTargetTabId, closestPayload).catch(() => {
+    chrome.tabs.sendMessage(overlayTargetTabId, item.payload).catch(() => {
       overlayTargetTabId = null
       chrome.storage.local.set({ overlayTargetTabId: null })
     })
   }
-}, 1000)
+}
 
-fetchGameData()
-setInterval(fetchGameData, 5000)
+// One poll tick for both feeds. Main goes first so the fantasy sync can reuse
+// its boxscore response (same data, same timestamp) instead of fetching again.
+const pollTick = async () => {
+  await fetchGameData()
+  await fetchFantasyData()
+}
 
 // ── ESPN Fantasy roster sync (Phase 3) ──────────────────────────────────────
 
@@ -502,7 +558,8 @@ const logOncePerGame = (gameId: string, message: string) => {
   console.debug(`[Statbug] ${message} (game ${gameId}); will keep retrying.`)
 }
 
-const ROSTER_TTL_MS = 5 * 60 * 1000
+const ROSTER_TTL_MS = 60 * 1000
+const AUTO_REFRESH_COOLDOWN_MS = 5000
 
 let fantasyDisplayMode = "statbug"
 let fantasyConfig: EspnConfig | null = null
@@ -510,6 +567,9 @@ let cachedRoster: EspnRosterEntry[] | null = null
 let rosterFetchedAt = 0
 let rosterConfigKey = ""
 let fantasySyncing = false
+let fantasyRefreshQueued = false
+let fantasyImmediateNext = false
+let lastAutoRefreshAt = 0
 let fantasyBuffer: { timestamp: number; payload: FantasySnapshot }[] = []
 let lastBroadcastFantasy: FantasySnapshot | null = null
 let lastStatusKey = ""
@@ -615,23 +675,60 @@ try {
 
 const pushFantasySnapshot = (
   status: FantasyStatus,
-  players: FantasySnapshot["players"]
+  players: FantasySnapshot["players"],
+  scoreboardDate?: string,
+  immediate = false,
+  // When the underlying data was fetched; lets the delay buffer line up with
+  // the main Statbug bar, which stamps its snapshots the same way
+  dataTimestamp: number = Date.now()
 ) => {
   setFantasyStatus(status)
-  fantasyBuffer.push({
-    timestamp: Date.now(),
-    payload: { type: "UPDATE_FANTASY", status, players, updatedAt: Date.now() }
-  })
+  const payload: FantasySnapshot = {
+    type: "UPDATE_FANTASY",
+    status,
+    players,
+    updatedAt: Date.now(),
+    ...(scoreboardDate ? { scoreboardDate } : {})
+  }
+
+  // Deliver right away (skipping the TV-delay buffer) for manual refreshes and
+  // whenever no roster game is live, since there is nothing to spoil. Live
+  // games keep going through the delayed broadcaster.
+  const noLiveGames = players.every((p) => p.status !== "live")
+  if (immediate || noLiveGames) {
+    fantasyBuffer = [{ timestamp: Date.now(), payload }]
+    lastBroadcastFantasy = payload
+    if (overlayTargetTabId) {
+      chrome.tabs.sendMessage(overlayTargetTabId, payload).catch(() => {
+        overlayTargetTabId = null
+        chrome.storage.local.set({ overlayTargetTabId: null })
+      })
+    }
+    return
+  }
+
+  fantasyBuffer.push({ timestamp: dataTimestamp, payload })
   if (fantasyBuffer.length > 120) fantasyBuffer.shift()
 }
 
-// Pulls today's scoreboard + boxscores and matches them to the active roster
-const fetchFantasyData = async () => {
-  if (fantasySyncing || simulator.isRunning() || !fantasyEnabled()) return
+// Pulls today's scoreboard + boxscores and matches them to the active roster.
+// `immediate` bypasses the TV-delay buffer (used by the manual refresh button).
+const fetchFantasyData = async (opts: { immediate?: boolean } = {}) => {
+  if (simulator.isRunning() || !fantasyEnabled()) return
+  if (fantasySyncing) {
+    // A sync is already running: queue exactly one follow-up for a refresh
+    if (opts.immediate) {
+      fantasyRefreshQueued = true
+      fantasyImmediateNext = true
+    }
+    return
+  }
   fantasySyncing = true
+  const immediate = !!opts.immediate || fantasyImmediateNext
+  fantasyImmediateNext = false
 
   try {
-    // 1. Roster (cached, refreshed every few minutes)
+    // 1. Roster (cached, refreshed every minute or on demand)
     if (!cachedRoster || Date.now() - rosterFetchedAt > ROSTER_TTL_MS) {
       try {
         cachedRoster = await fetchEspnRoster(fantasyConfig!)
@@ -644,7 +741,7 @@ const fetchFantasyData = async () => {
         console.warn("ESPN roster fetch failed:", status.message)
         if (!cachedRoster) {
           // Nothing to show yet: surface the error immediately
-          pushFantasySnapshot(status, [])
+          pushFantasySnapshot(status, [], undefined, true)
           return
         }
         setFantasyStatus(status) // keep serving the cached roster
@@ -654,6 +751,8 @@ const fetchFantasyData = async () => {
     // 2. Today's games
     const scoreboard = await fetchJsonFromCandidates(scoreboardUrls())
     const games: any[] = scoreboard?.scoreboard?.games || []
+    const scoreboardDate: string | undefined =
+      scoreboard?.scoreboard?.gameDate || undefined
 
     // 3. Boxscores only for started games that contain a roster player
     const tricodes = new Set(
@@ -665,6 +764,7 @@ const fetchFantasyData = async () => {
         .filter((t) => tricodes.has(t))
     )
     const boxscores: Record<string, any | null> = {}
+    const boxFetchedAts: number[] = []
     await Promise.all(
       games
         .filter(
@@ -680,8 +780,10 @@ const fetchFantasyData = async () => {
             return
           }
           try {
-            const box = await fetchJsonFromCandidates(boxscoreUrls(g.gameId))
-            boxscores[g.gameId] = box?.game ?? null
+            // Shared with the main poll: same response, same timestamp
+            const box = await getBoxscore(g.gameId)
+            boxscores[g.gameId] = box.game ?? null
+            boxFetchedAts.push(box.fetchedAt)
             delete boxscoreRetryAt[g.gameId]
           } catch (err) {
             boxscores[g.gameId] = null
@@ -695,10 +797,14 @@ const fetchFantasyData = async () => {
         })
     )
 
-    // 4. Match + buffer (delivered through the TV-delay broadcaster below)
+    // 4. Match + deliver (live games go through the TV-delay broadcaster).
+    // The data is as old as its oldest boxscore; fall back to "now" otherwise.
     pushFantasySnapshot(
       { state: "ok" },
-      matchRosterToGames(cachedRoster!, games, boxscores)
+      matchRosterToGames(cachedRoster!, games, boxscores),
+      scoreboardDate,
+      immediate,
+      boxFetchedAts.length ? Math.min(...boxFetchedAts) : Date.now()
     )
   } catch (e) {
     console.error("Fantasy sync failed", e)
@@ -708,32 +814,55 @@ const fetchFantasyData = async () => {
     })
   } finally {
     fantasySyncing = false
+    if (fantasyRefreshQueued) {
+      // A refresh arrived mid-sync: force a fresh roster and run once more
+      fantasyRefreshQueued = false
+      cachedRoster = null
+      rosterFetchedAt = 0
+      fetchFantasyData({ immediate: true })
+    }
   }
 }
 
-// Fantasy broadcaster: same TV-delay logic as the main Statbug broadcaster
-setInterval(() => {
+// Fantasy broadcaster: same TV-delay selection as the main Statbug broadcaster
+const broadcastFantasy = () => {
   // The simulator pushes its own mock roster; never replay real data over it
   if (simulator.isRunning()) return
-  if (fantasyBuffer.length === 0 || !fantasyEnabled()) return
-  const targetTime = Date.now() - latencyDelayMs
-  let closest = fantasyBuffer[0].payload
-  let smallestDiff = Infinity
-  for (const item of fantasyBuffer) {
-    const diff = Math.abs(item.timestamp - targetTime)
-    if (diff < smallestDiff) {
-      smallestDiff = diff
-      closest = item.payload
-    }
-  }
-  lastBroadcastFantasy = closest
+  if (!fantasyEnabled()) return
+  const item = pickDelayed(fantasyBuffer, latencyDelayMs)
+  if (!item) return
+  lastBroadcastFantasy = item.payload
   if (overlayTargetTabId) {
-    chrome.tabs.sendMessage(overlayTargetTabId, closest).catch(() => {
+    chrome.tabs.sendMessage(overlayTargetTabId, item.payload).catch(() => {
       overlayTargetTabId = null
       chrome.storage.local.set({ overlayTargetTabId: null })
     })
   }
-}, 1000)
+}
 
-fetchFantasyData()
-setInterval(fetchFantasyData, 5000)
+// ── Keeping the MV3 service worker alive ────────────────────────────────────
+// Chrome suspends an idle worker (~30s) and kills setInterval, which silently
+// stopped polling. Two defences: an open overlay tab pings us over a port
+// (message traffic resets the idle timer), and a 1-minute alarm wakes the
+// worker if it was suspended anyway (re-running this module restarts polling).
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "statbug-keepalive") return
+  port.onMessage.addListener((msg) => {
+    if (msg?.type === "PING") port.postMessage({ type: "PONG" })
+  })
+})
+
+try {
+  chrome.alarms?.create("statbug-keepalive", { periodInMinutes: 1 })
+  chrome.alarms?.onAlarm.addListener((alarm) => {
+    if (alarm.name === "statbug-keepalive") pollTick()
+  })
+} catch (e) {
+  console.warn("Alarms API not available", e)
+}
+
+setInterval(broadcastMain, 1000)
+setInterval(broadcastFantasy, 1000)
+pollTick()
+setInterval(pollTick, 5000)
