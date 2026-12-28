@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 
-import { normalizeDisplayMode, normalizeFourthStatMode } from "~shared/settings"
+import { getNewMilestones } from "~nba/streaks"
+import {
+  normalizeDisplayMode,
+  normalizeFourthStatMode,
+  normalizeStreakEffects
+} from "~shared/settings"
 import type { DisplayMode, FourthStatMode } from "~shared/types"
 
 import { detectStatChanges } from "./stat-events"
@@ -37,6 +42,10 @@ export const useBoxscoreFeed = () => {
   const [rebFlashId, setRebFlashId] = useState<string | null>(null)
   const [astFlashId, setAstFlashId] = useState<string | null>(null)
 
+  const [streakEffects, setStreakEffects] = useState(true)
+  // When each team ("away", "home") or player last reached a streak milestone
+  const [milestones, setMilestones] = useState<Record<string, number>>({})
+
   const prevDataRef = useRef<any>(null)
   // Timers for stat events so we can reset them on repeat events
   const statEventTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
@@ -72,6 +81,7 @@ export const useBoxscoreFeed = () => {
     setScoringTricode(null)
     setRebFlashId(null)
     setAstFlashId(null)
+    setMilestones({})
     prevDataRef.current = null
     setData(null)
   }
@@ -112,24 +122,31 @@ export const useBoxscoreFeed = () => {
 
   useEffect(() => {
     try {
-      chrome.storage.local.get(["displayMode", "fourthStatMode"], (result) => {
-        applyFourthStatMode(result.fourthStatMode)
-        if (result.displayMode) {
-          const mode = normalizeDisplayMode(result.displayMode)
-          setDisplayMode(mode)
-          if (mode !== result.displayMode)
-            chrome.storage.local.set({ displayMode: mode })
+      chrome.storage.local.get(
+        ["displayMode", "fourthStatMode", "streakEffects"],
+        (result) => {
+          setStreakEffects(normalizeStreakEffects(result.streakEffects))
+          applyFourthStatMode(result.fourthStatMode)
+          if (result.displayMode) {
+            const mode = normalizeDisplayMode(result.displayMode)
+            setDisplayMode(mode)
+            if (mode !== result.displayMode)
+              chrome.storage.local.set({ displayMode: mode })
+          }
         }
-      })
+      )
     } catch (e) {}
 
-    // Live-update the 4th-slot mode when toggled from the popup
+    // Live-update the settings when changed in the popup
     const handleStorageChange = (
       changes: { [key: string]: chrome.storage.StorageChange },
       area: string
     ) => {
       if (area === "local" && changes.fourthStatMode) {
         applyFourthStatMode(changes.fourthStatMode.newValue)
+      }
+      if (area === "local" && changes.streakEffects) {
+        setStreakEffects(normalizeStreakEffects(changes.streakEffects.newValue))
       }
     }
     chrome.storage.onChanged.addListener(handleStorageChange)
@@ -188,6 +205,21 @@ export const useBoxscoreFeed = () => {
         }
       }
 
+      // Streaks that were already going when the game was opened are not news
+      const isSameGame =
+        prev?.awayTeam.tricode === msg.awayTeam.tricode &&
+        prev?.homeTeam.tricode === msg.homeTeam.tricode
+      if (!isSameGame) setMilestones({})
+      else if (msg.streaks && prev.streaks) {
+        const reached = getNewMilestones(msg.streaks, prev.streaks)
+        const now = Date.now()
+        if (reached.length > 0)
+          setMilestones((old) => ({
+            ...old,
+            ...Object.fromEntries(reached.map((key) => [key, now]))
+          }))
+      }
+
       prevDataRef.current = msg
       setData(msg)
     }
@@ -208,6 +240,8 @@ export const useBoxscoreFeed = () => {
     statEvents,
     scoringPlayerId,
     rebFlashId,
-    astFlashId
+    astFlashId,
+    streakEffects,
+    milestones
   }
 }

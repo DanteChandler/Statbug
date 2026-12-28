@@ -1,7 +1,9 @@
 import { BADGE_FONT } from "~shared/theme"
 
-import { getPlayerDetails } from "../player-card"
+import { getHeadshotFilter, getPlayerDetails } from "../player-card"
 import type { PlayerCardProps } from "../player-card"
+import { StreakEffects } from "../streaks/StreakEffects"
+import { StreakLabel } from "../streaks/StreakLabel"
 
 // Vertical card, used below 1300px
 export const CompactPlayerCard = ({
@@ -14,6 +16,8 @@ export const CompactPlayerCard = ({
   isScorer,
   isRebFlash,
   isAstFlash,
+  streak,
+  milestoneAt,
   isExpanded,
   onToggle
 }: PlayerCardProps) => {
@@ -28,6 +32,10 @@ export const CompactPlayerCard = ({
         flex: "1 1 0",
         minWidth: 0,
         position: "relative",
+        isolation: "isolate",
+        // Keeps the open dropdown above the strip below
+        zIndex: isExpanded ? 10 : undefined,
+        textShadow: streak ? "0 1px 2px rgba(0,0,0,0.95)" : undefined,
         borderRight: "1px solid rgba(0,0,0,0.4)",
         cursor: "pointer",
         backgroundColor: isExpanded
@@ -45,6 +53,24 @@ export const CompactPlayerCard = ({
         paddingBottom: compactPx(3)
       }}
       onClick={onToggle}>
+      <StreakEffects
+        streak={streak}
+        milestoneAt={milestoneAt}
+        variant="player"
+      />
+      <StreakLabel
+        streak={streak}
+        milestoneAt={milestoneAt}
+        isCompact={true}
+        style={{
+          position: "absolute",
+          top: compactPx(15),
+          left: "2px",
+          fontSize: compactPx(9),
+          padding: "2px 3px"
+        }}
+      />
+
       {/* Name — truncated */}
       <span
         style={{
@@ -75,9 +101,7 @@ export const CompactPlayerCard = ({
             objectFit: "cover",
             objectPosition: "top center",
             display: "block",
-            filter: isScorer
-              ? "drop-shadow(0 0 6px #ffdd00)"
-              : "drop-shadow(0 1px 3px rgba(0,0,0,0.8))",
+            filter: getHeadshotFilter(isScorer, streak),
             transition: "filter 0.3s"
           }}
           alt=""

@@ -1,5 +1,6 @@
 import { calculateEspnFantasyPoints } from "~fantasy/scoring"
 import { formatMinutes } from "~nba/format"
+import type { StreakEffect } from "~nba/streaks"
 import type { FourthStatMode } from "~shared/types"
 
 import type { getOverlayLayout } from "./layout"
@@ -16,8 +17,23 @@ export type PlayerCardProps = {
   isScorer: boolean
   isRebFlash: boolean
   isAstFlash: boolean
+  streak: StreakEffect | undefined
+  // When the streak last reached a milestone (ms)
+  milestoneAt: number | undefined
   isExpanded: boolean
   onToggle: () => void
+}
+
+// The headshot's glow: gold for a scorer, else warm or icy on a streak
+export const getHeadshotFilter = (
+  isScorer: boolean,
+  streak: StreakEffect | undefined
+) => {
+  if (isScorer) return "drop-shadow(0 0 6px #ffdd00)"
+  if (streak?.kind === "hot") return "drop-shadow(0 0 3px rgba(255,120,20,0.6))"
+  if (streak?.kind === "cold")
+    return "saturate(0.65) drop-shadow(0 0 5px rgba(160,220,255,0.45))"
+  return "drop-shadow(0 1px 3px rgba(0,0,0,0.8))"
 }
 
 // Rows in a card's dropdown

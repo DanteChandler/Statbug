@@ -1,5 +1,10 @@
-// Keyframes for the top bar's stat flashes
+// Keyframes for the top bar's stat flashes and streak labels
 export const OVERLAY_KEYFRAMES = `
+          @keyframes streakLabelPop {
+            0% { transform: scale(1); }
+            25% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+          }
           @keyframes ptsPulse {
             0% { transform: scale(1); }
             40% { transform: scale(1.18); color: #00ff00; }

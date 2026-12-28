@@ -135,3 +135,28 @@ describe("buildBoxscorePayload", () => {
     expect(buildBoxscorePayload(game, [], 0).homeTeam.inBonus).toBe(expected)
   })
 })
+
+describe("streaks in the payload", () => {
+  const { awayTeam } = nbaBoxscoreGame()
+  const actions = Array.from({ length: 4 }, (_, i) => ({
+    orderNumber: i,
+    period: 1,
+    clock: "PT08M00.00S",
+    teamTricode: awayTeam.teamTricode,
+    actionType: "3pt",
+    shotResult: "Made"
+  }))
+  const away = (gameStatus: number, plays: any[] = actions) =>
+    buildBoxscorePayload({ ...nbaBoxscoreGame(), gameStatus }, plays, 1).streaks
+      .away
+
+  it("are included while the game is live", () => {
+    expect(away(2)?.label).toBe("12-0 run")
+  })
+
+  it("are left out before and after the game, or without plays", () => {
+    expect(away(1)).toBeNull()
+    expect(away(3)).toBeNull()
+    expect(away(2, [])).toBeNull()
+  })
+})

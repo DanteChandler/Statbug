@@ -1,6 +1,9 @@
+import type { StreakEffect, Streaks } from "~nba/streaks"
 import { TeamLogo } from "~shared/TeamLogo"
 
 import { formatPlayClock } from "../clock"
+import { StreakEffects } from "../streaks/StreakEffects"
+import { StreakLabel } from "../streaks/StreakLabel"
 import { Chevron } from "./Chevron"
 import { TimeoutDots } from "./TimeoutDots"
 
@@ -9,20 +12,26 @@ const TeamTab = ({
   team,
   color,
   mirrored,
-  showTimeouts,
+  isCompact,
+  streak,
+  milestoneAt,
   isExpanded,
   onToggle
 }: {
   team: any
   color: string
   mirrored: boolean
-  showTimeouts: boolean
+  isCompact: boolean
+  streak: StreakEffect | null | undefined
+  milestoneAt: number | undefined
   isExpanded: boolean
   onToggle: () => void
 }) => (
   <div
     onClick={onToggle}
     style={{
+      position: "relative",
+      isolation: "isolate",
       flex: 1,
       minWidth: 0,
       display: "flex",
@@ -36,11 +45,23 @@ const TeamTab = ({
       borderTop: "1px solid rgba(255,255,255,0.1)",
       transition: "background-color 0.2s"
     }}>
+    <StreakEffects streak={streak} milestoneAt={milestoneAt} variant="team" />
     <TeamLogo tricode={team.tricode} size={20} />
     <span style={{ fontSize: "14px", fontWeight: 700, whiteSpace: "nowrap" }}>
       {team.tricode}
     </span>
-    {showTimeouts && <TimeoutDots count={team.timeouts} />}
+    {!isCompact && <TimeoutDots count={team.timeouts} />}
+    <StreakLabel
+      streak={streak}
+      milestoneAt={milestoneAt}
+      isCompact={isCompact}
+      style={{
+        position: "relative",
+        fontSize: "12px",
+        padding: "4px 8px",
+        margin: "0 4px"
+      }}
+    />
     <span style={{ [mirrored ? "marginRight" : "marginLeft"]: "auto" }}>
       <Chevron isOpen={isExpanded} />
     </span>
@@ -52,14 +73,18 @@ export const PlayByPlayStrip = ({
   data,
   awayColor,
   homeColor,
-  showTimeouts,
+  isCompact,
+  streaks,
+  milestones,
   expandedTeams,
   onToggleTeam
 }: {
   data: any
   awayColor: string
   homeColor: string
-  showTimeouts: boolean
+  isCompact: boolean
+  streaks: Streaks
+  milestones: Record<string, number>
   expandedTeams: Set<string>
   onToggleTeam: (team: "away" | "home") => void
 }) => {
@@ -80,7 +105,9 @@ export const PlayByPlayStrip = ({
         team={data.awayTeam}
         color={awayColor}
         mirrored={false}
-        showTimeouts={showTimeouts}
+        isCompact={isCompact}
+        streak={streaks.away}
+        milestoneAt={milestones.away}
         isExpanded={expandedTeams.has("away")}
         onToggle={() => onToggleTeam("away")}
       />
@@ -133,7 +160,9 @@ export const PlayByPlayStrip = ({
         team={data.homeTeam}
         color={homeColor}
         mirrored={true}
-        showTimeouts={showTimeouts}
+        isCompact={isCompact}
+        streak={streaks.home}
+        milestoneAt={milestones.home}
         isExpanded={expandedTeams.has("home")}
         onToggle={() => onToggleTeam("home")}
       />

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
+import { NO_STREAKS } from "~nba/streaks"
+import type { Streaks } from "~nba/streaks"
 import { SCOREBOARD_FONT } from "~shared/theme"
 
 import { OVERLAY_KEYFRAMES } from "./animations"
@@ -21,7 +23,9 @@ export const StatbugBar = () => {
     statEvents,
     scoringPlayerId,
     rebFlashId,
-    astFlashId
+    astFlashId,
+    streakEffects,
+    milestones
   } = useBoxscoreFeed()
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
   const [expandedTeamStats, setExpandedTeamStats] = useState<Set<string>>(
@@ -59,6 +63,7 @@ export const StatbugBar = () => {
   const homeColor = NBA_COLORS[data.homeTeam.tricode] || "#333"
   const layout = getOverlayLayout(windowWidth)
   const { isCompact } = layout
+  const streaks: Streaks = (streakEffects && data.streaks) || NO_STREAKS
   const Card = isCompact ? CompactPlayerCard : PlayerCard
 
   const toggleTeamStats = (team: "away" | "home") =>
@@ -87,6 +92,8 @@ export const StatbugBar = () => {
           isScorer={scoringPlayerId === p.id}
           isRebFlash={rebFlashId === p.id}
           isAstFlash={astFlashId === p.id}
+          streak={streaks.players[p.id]}
+          milestoneAt={milestones[p.id]}
           isExpanded={isExpanded}
           onToggle={() => setExpandedPlayerId(isExpanded ? null : p.id)}
         />
@@ -157,7 +164,9 @@ export const StatbugBar = () => {
         data={data}
         awayColor={awayColor}
         homeColor={homeColor}
-        showTimeouts={!isCompact}
+        isCompact={isCompact}
+        streaks={streaks}
+        milestones={milestones}
         expandedTeams={expandedTeamStats}
         onToggleTeam={toggleTeamStats}
       />
