@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
 
 import type { StreakEffect } from "~nba/streaks"
-import { BADGE_FONT } from "~shared/theme"
+import { SCOREBOARD_FONT } from "~shared/theme"
 
 import { LABEL_FADE_MS, LABEL_MS } from "./timing"
 
@@ -38,8 +38,9 @@ export const StreakLabel = ({
     <span
       key={milestoneAt}
       style={{
-        fontFamily: BADGE_FONT,
-        fontStretch: "100%",
+        fontFamily: SCOREBOARD_FONT,
+        fontStretch: "87.5%",
+        letterSpacing: "0.2px",
         fontWeight: 700,
         lineHeight: 1,
         whiteSpace: "nowrap",

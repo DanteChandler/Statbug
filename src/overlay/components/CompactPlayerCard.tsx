@@ -66,7 +66,7 @@ export const CompactPlayerCard = ({
           position: "absolute",
           top: compactPx(15),
           left: "2px",
-          fontSize: compactPx(9),
+          fontSize: compactPx(11),
           padding: "2px 3px"
         }}
       />

@@ -71,7 +71,7 @@ export const PlayerCard = ({
             position: "absolute",
             top: "3px",
             left: "6px",
-            fontSize: "10px",
+            fontSize: "12px",
             padding: "2px 4px"
           }}
         />

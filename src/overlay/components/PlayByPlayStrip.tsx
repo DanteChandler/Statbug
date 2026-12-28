@@ -57,8 +57,8 @@ const TeamTab = ({
       isCompact={isCompact}
       style={{
         position: "relative",
-        fontSize: "12px",
-        padding: "4px 8px",
+        fontSize: "14px",
+        padding: "3px 8px",
         margin: "0 4px"
       }}
     />
