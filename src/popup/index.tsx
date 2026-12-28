@@ -43,7 +43,7 @@ export default function GameSelectorPopup() {
   const [errorMsg, setErrorMsg] = useState<string>("")
   const [latencySeconds, setLatencySeconds] = useState<number>(0)
   const [latencySaved, setLatencySaved] = useState(false)
-  const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("off")
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
   const [streakEffects, setStreakEffects] = useState(true)
   const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
@@ -165,7 +165,6 @@ export default function GameSelectorPopup() {
           [
             "selectedGameId",
             "delaySeconds",
-            "displayMode",
             "fourthStatMode",
             "streakEffects",
             "espnLeagueUrl",
@@ -180,15 +179,21 @@ export default function GameSelectorPopup() {
             if (result.espnConfig) setEspnConfig(result.espnConfig)
             if (result.selectedGameId) setSelectedGame(result.selectedGameId)
             if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
-            if (result.displayMode) {
-              const mode = normalizeDisplayMode(result.displayMode)
-              setDisplayMode(mode)
-              if (mode !== result.displayMode) {
-                chrome.storage.local.set({ displayMode: mode })
-              }
-            }
           }
         )
+
+        // The overlay is on in one tab only. Anywhere else, show Off.
+        getActiveTabId()
+          .then((tabId) =>
+            chrome.runtime.sendMessage(
+              { type: "GET_DISPLAY_MODE", tabId },
+              (res) => {
+                if (chrome.runtime.lastError || !res) return
+                setDisplayMode(normalizeDisplayMode(res.mode))
+              }
+            )
+          )
+          .catch(() => {})
 
         chrome.storage.local.get(["devModeUnlocked"], (res) => {
           if (res?.devModeUnlocked) {
@@ -239,6 +244,8 @@ export default function GameSelectorPopup() {
   }
 
   const handleSetDisplayMode = (mode: DisplayMode) => {
+    // Already off here. Sending it would turn off the overlay in another tab.
+    if (mode === "off" && displayMode === "off") return
     setDisplayMode(mode)
     if (chrome?.storage?.local) chrome.storage.local.set({ displayMode: mode })
     if (chrome?.runtime?.sendMessage)

@@ -116,7 +116,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 - Settings live in `chrome.storage.local`, called directly. `@plasmohq/storage` is not installed.
 - `displayMode`: `off | statbug | fantasy | both` (default `statbug`). `fourthStatMode`: `fouls | fpts` (default `fouls`). `streakEffects`: boolean (default on).
-- The content script reacts to both storage changes and runtime messages. Changing the display mode from the popup also makes the active tab the overlay target.
+- The content script reacts to both storage changes and runtime messages. Changing the display mode from the popup also makes the active tab the overlay target. The overlay is on in that tab only: the popup and sidebar ask the worker (`GET_DISPLAY_MODE`), which answers `off` for every other tab. Don't read `displayMode` from storage to decide whether a tab shows something. A failed message doesn't mean the tab is gone, as it may be loading; it is forgotten only once closed.
 
 ### Things to preserve
 
@@ -126,7 +126,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats. Never match on surname alone; that can show a teammate's stats. If a player wrongly shows zeros because ESPN and NBA.com use different first names, add the pair to `src/fantasy/nicknames.ts`.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
-- **Spoilers:** with a TV delay set, the popup must not show live scores or clocks.
+- **Spoilers:** with a TV delay set, the popup must not show live scores or clocks. The overlay must never receive data newer than the delay: until there is some, the worker sends `WAITING_BOXSCORE` or `WAITING_FANTASY` instead.
 - **Duplicated code:** `popup/schedule.ts` has a direct-fetch fallback that mirrors `nba/api.ts`. Change both together.
 
 ### Style

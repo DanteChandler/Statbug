@@ -47,12 +47,18 @@ const todayInEastern = (): string =>
 const statusMessage = (
   status: FantasyStatus | null,
   hasConfig: boolean,
-  hasPlayers: boolean
+  hasPlayers: boolean,
+  waitingDelayMs: number | null
 ): { title: string; detail?: string } | null => {
   if (!hasConfig && status?.state !== "ok")
     return {
       title: "No ESPN team",
       detail: "Add your ESPN team URL in the Statbug popup."
+    }
+  if (!status && waitingDelayMs !== null)
+    return {
+      title: "Waiting for your TV delay",
+      detail: `Stats start after ${Math.round(waitingDelayMs / 1000)} seconds.`
     }
   if (!status) return { title: "Loading roster…" }
   switch (status.state) {
@@ -91,6 +97,8 @@ export default function FantasySidebar() {
   const [collapsed, setCollapsed] = useState(false)
   const [scoreboardDate, setScoreboardDate] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // Set while the first data is held back by the TV delay
+  const [waitingDelayMs, setWaitingDelayMs] = useState<number | null>(null)
   // Height of the top Statbug bar, so the sidebar sits below it in "both" mode
   const [topOffset, setTopOffset] = useState(0)
   // Local 1s tick for live game clocks, anchored to each new snapshot
@@ -115,13 +123,18 @@ export default function FantasySidebar() {
   useEffect(() => {
     try {
       chrome.storage.local.get(
-        ["displayMode", "espnConfig", STORAGE_COLLAPSED_KEY],
+        ["espnConfig", STORAGE_COLLAPSED_KEY],
         (result) => {
-          setDisplayMode(normalizeDisplayMode(result.displayMode))
           setEspnConfig(result.espnConfig ?? null)
           setCollapsed(!!result[STORAGE_COLLAPSED_KEY])
         }
       )
+      // Not from storage: the saved mode only applies to the overlay's tab.
+      // Later changes arrive as SET_DISPLAY_MODE.
+      chrome.runtime.sendMessage({ type: "GET_DISPLAY_MODE" }, (res) => {
+        if (chrome.runtime.lastError || !res) return
+        setDisplayMode(normalizeDisplayMode(res.mode))
+      })
     } catch {}
 
     const onStorage = (
@@ -129,8 +142,6 @@ export default function FantasySidebar() {
       area: string
     ) => {
       if (area !== "local") return
-      if (changes.displayMode)
-        setDisplayMode(normalizeDisplayMode(changes.displayMode.newValue))
       if (changes.espnConfig) setEspnConfig(changes.espnConfig.newValue ?? null)
     }
     chrome.storage.onChanged.addListener(onStorage)
@@ -189,6 +200,7 @@ export default function FantasySidebar() {
       if (msg?.type === "SET_DISPLAY_MODE")
         setDisplayMode(normalizeDisplayMode(msg.mode))
       else if (msg?.type === "UPDATE_FANTASY") apply(msg as FantasySnapshot)
+      else if (msg?.type === "WAITING_FANTASY") setWaitingDelayMs(msg.delayMs)
       else if (msg?.type === "RESET_FANTASY") {
         // Simulator stopped: drop mock cards until real data arrives
         lastSnapUpdatedAtRef.current = null
@@ -196,6 +208,7 @@ export default function FantasySidebar() {
         setPlayers([])
         setStatus(null)
         setScoreboardDate(null)
+        setWaitingDelayMs(null)
       }
     }
     chrome.runtime.onMessage.addListener(onMessage)
@@ -295,7 +308,12 @@ export default function FantasySidebar() {
   if (!visible) return null
 
   const slateIsStale = !!scoreboardDate && scoreboardDate !== todayInEastern()
-  const message = statusMessage(status, !!espnConfig, sorted.length > 0)
+  const message = statusMessage(
+    status,
+    !!espnConfig,
+    sorted.length > 0,
+    waitingDelayMs
+  )
   const maxHeight = `calc(100vh - ${topOffset}px)`
 
   return (

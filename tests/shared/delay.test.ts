@@ -22,8 +22,9 @@ describe("pickDelayed", () => {
     expect(pickDelayed(at(100, 200, 300), 100, 300)?.timestamp).toBe(200)
   })
 
-  it("falls back to the oldest entry when history is too short", () => {
-    expect(pickDelayed(at(300, 200, 400), 5000, 1000)?.timestamp).toBe(200)
+  it("returns null when nothing is old enough yet", () => {
+    expect(pickDelayed(at(300, 200, 400), 5000, 1000)).toBeNull()
+    expect(pickDelayed(at(100), 100, 199)).toBeNull()
   })
 
   it("does not depend on buffer order", () => {

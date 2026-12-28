@@ -6,6 +6,7 @@ import { SCOREBOARD_FONT } from "~shared/theme"
 
 import { OVERLAY_KEYFRAMES } from "./animations"
 import { CompactPlayerCard } from "./components/CompactPlayerCard"
+import { DelayNotice } from "./components/DelayNotice"
 import { PlayByPlayStrip } from "./components/PlayByPlayStrip"
 import { PlayerCard } from "./components/PlayerCard"
 import { TeamStatsDrawer } from "./components/TeamStatsDrawer"
@@ -19,6 +20,7 @@ import { useBoxscoreFeed } from "./useBoxscoreFeed"
 export const StatbugBar = () => {
   const {
     data,
+    waitingDelayMs,
     displayMode,
     fourthStatMode,
     statEvents,
@@ -57,12 +59,14 @@ export const StatbugBar = () => {
     }
   }, [])
 
-  const isVisible =
-    !!data && (displayMode === "statbug" || displayMode === "both")
+  const isOn = displayMode === "statbug" || displayMode === "both"
+  const isVisible = !!data && isOn
   useEffect(() => {
     if (isVisible && streakEffects) prepareEffects()
   }, [isVisible, streakEffects])
 
+  if (!data && isOn && waitingDelayMs !== null)
+    return <DelayNotice delayMs={waitingDelayMs} />
   if (!isVisible) return null
 
   const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"
@@ -72,12 +76,20 @@ export const StatbugBar = () => {
   const streaks: Streaks = (streakEffects && data.streaks) || NO_STREAKS
   const Card = isCompact ? CompactPlayerCard : PlayerCard
 
-  const toggleTeamStats = (team: "away" | "home") =>
+  // Player details and team stats would overlap, so opening one closes the other
+  const togglePlayer = (id: string) => {
+    setExpandedPlayerId(expandedPlayerId === id ? null : id)
+    setExpandedTeamStats(new Set())
+  }
+
+  const toggleTeamStats = (team: "away" | "home") => {
+    setExpandedPlayerId(null)
     setExpandedTeamStats((prev) => {
       const next = new Set(prev)
       next.has(team) ? next.delete(team) : next.add(team)
       return next
     })
+  }
 
   const renderTeamPlayers = (players: any[], teamColor: string) =>
     players.map((p: any, i: number) => {
@@ -101,7 +113,7 @@ export const StatbugBar = () => {
           streak={streaks.players[p.id]}
           milestoneAt={milestones[p.id]}
           isExpanded={isExpanded}
-          onToggle={() => setExpandedPlayerId(isExpanded ? null : p.id)}
+          onToggle={() => togglePlayer(p.id)}
         />
       )
     })

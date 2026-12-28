@@ -122,7 +122,8 @@ const pushFantasySnapshot = (
   // games keep going through the delayed broadcaster.
   const noLiveGames = players.every((p) => p.status !== "live")
   if (immediate || noLiveGames) {
-    fantasyBuffer = [{ timestamp: Date.now(), payload }]
+    // Timestamp 0: old enough to show whatever the delay is
+    fantasyBuffer = [{ timestamp: 0, payload }]
     lastBroadcastFantasy = payload
     sendToOverlay(payload)
     return
@@ -250,8 +251,13 @@ export const broadcastFantasy = () => {
   // The simulator pushes its own mock roster; never replay real data over it
   if (simulator.isRunning()) return
   if (!fantasyEnabled()) return
-  const item = pickDelayed(fantasyBuffer, getLatencyMs())
-  if (!item) return
+  const delayMs = getLatencyMs()
+  const item = pickDelayed(fantasyBuffer, delayMs)
+  if (!item) {
+    if (fantasyBuffer.length > 0)
+      sendToOverlay({ type: "WAITING_FANTASY", delayMs })
+    return
+  }
   lastBroadcastFantasy = item.payload
   sendToOverlay(item.payload)
 }

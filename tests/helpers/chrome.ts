@@ -64,7 +64,12 @@ export const createChromeMock = (stored: Record<string, any> = {}) => {
       lastError: undefined as { message: string } | undefined,
       onMessage,
       onConnect,
-      sendMessage: vi.fn((_msg: any, _cb?: Listener): any => Promise.resolve()),
+      // By default the test's tab is the overlay's tab
+      sendMessage: vi.fn((msg: any, cb?: Listener): any => {
+        if (msg.type === "GET_DISPLAY_MODE")
+          void Promise.resolve().then(() => cb?.({ mode: store.displayMode }))
+        return Promise.resolve()
+      }),
       connect: vi.fn((_info: { name: string }) => createPort())
     },
     tabs: {
@@ -72,6 +77,7 @@ export const createChromeMock = (stored: Record<string, any> = {}) => {
         const tabs = [{ id: 1 }, { id: 2 }]
         return cb ? cb(tabs) : Promise.resolve(tabs)
       }),
+      get: vi.fn((tabId: number): any => Promise.resolve({ id: tabId })),
       sendMessage: vi.fn((_tabId: number, _msg: any) => Promise.resolve())
     },
     alarms: { create: vi.fn(), onAlarm },

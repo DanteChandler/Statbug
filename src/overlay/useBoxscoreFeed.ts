@@ -46,6 +46,9 @@ export const useBoxscoreFeed = () => {
   // When each team ("away", "home") or player last reached a streak milestone
   const [milestones, setMilestones] = useState<Record<string, number>>({})
 
+  // Set while the first data is held back by the TV delay
+  const [waitingDelayMs, setWaitingDelayMs] = useState<number | null>(null)
+
   const prevDataRef = useRef<any>(null)
   // Timers for stat events so we can reset them on repeat events
   const statEventTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
@@ -83,6 +86,7 @@ export const useBoxscoreFeed = () => {
     setAstFlashId(null)
     setMilestones({})
     prevDataRef.current = null
+    setWaitingDelayMs(null)
     setData(null)
   }
 
@@ -160,6 +164,15 @@ export const useBoxscoreFeed = () => {
         reset()
         return
       }
+      if (msg.type === "WAITING_BOXSCORE") {
+        // Keep what is showing if it is already behind the viewer's TV, such
+        // as after a worker restart. Otherwise it would be a spoiler.
+        const shownAt = prevDataRef.current?.fetchedAt
+        if (shownAt && Date.now() - shownAt >= msg.delayMs) return
+        if (prevDataRef.current) reset()
+        setWaitingDelayMs(msg.delayMs)
+        return
+      }
       if (msg.type !== "UPDATE_BOXSCORE") return
 
       // The background re-sends the current snapshot every second; only the
@@ -221,6 +234,7 @@ export const useBoxscoreFeed = () => {
       }
 
       prevDataRef.current = msg
+      setWaitingDelayMs(null)
       setData(msg)
     }
 
@@ -235,6 +249,7 @@ export const useBoxscoreFeed = () => {
 
   return {
     data,
+    waitingDelayMs,
     displayMode,
     fourthStatMode,
     statEvents,
