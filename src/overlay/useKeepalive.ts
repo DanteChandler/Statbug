@@ -2,36 +2,29 @@ import { useEffect, useState } from "react"
 
 import { normalizeDisplayMode } from "~shared/settings"
 
-// Holds a port to the service worker open while an overlay is active
+// Holds a port to the service worker open while this tab shows an overlay. Other
+// tabs must not, or the worker could never go to sleep.
 export const useKeepalive = () => {
   const [keepaliveActive, setKeepaliveActive] = useState(false)
 
   useEffect(() => {
     try {
-      chrome.storage.local.get(["displayMode"], (result) => {
-        setKeepaliveActive(normalizeDisplayMode(result.displayMode) !== "off")
+      chrome.runtime.sendMessage({ type: "GET_DISPLAY_MODE" }, (res) => {
+        if (chrome.runtime.lastError || !res) return
+        setKeepaliveActive(normalizeDisplayMode(res.mode) !== "off")
       })
     } catch {}
 
-    const onStorage = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      area: string
-    ) => {
-      if (area === "local" && changes.displayMode) {
-        setKeepaliveActive(
-          normalizeDisplayMode(changes.displayMode.newValue) !== "off"
-        )
-      }
-    }
     const onMessage = (msg: any) => {
       if (msg?.type === "SET_DISPLAY_MODE") {
         setKeepaliveActive(normalizeDisplayMode(msg.mode) !== "off")
+      } else if (/^(UPDATE|WAITING)_/.test(msg?.type)) {
+        // Only the overlay's tab is sent data
+        setKeepaliveActive(true)
       }
     }
-    chrome.storage.onChanged.addListener(onStorage)
     chrome.runtime.onMessage.addListener(onMessage)
     return () => {
-      chrome.storage.onChanged.removeListener(onStorage)
       chrome.runtime.onMessage.removeListener(onMessage)
     }
   }, [])

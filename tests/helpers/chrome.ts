@@ -29,6 +29,7 @@ export const createChromeMock = (stored: Record<string, any> = {}) => {
   const onMessage = createEvent()
   const onConnect = createEvent()
   const onAlarm = createEvent()
+  const onRemoved = createEvent()
 
   const chrome = {
     storage: {
@@ -73,6 +74,7 @@ export const createChromeMock = (stored: Record<string, any> = {}) => {
       connect: vi.fn((_info: { name: string }) => createPort())
     },
     tabs: {
+      onRemoved,
       query: vi.fn((_query: any, cb?: Listener): any => {
         const tabs = [{ id: 1 }, { id: 2 }]
         return cb ? cb(tabs) : Promise.resolve(tabs)

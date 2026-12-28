@@ -20,12 +20,15 @@ import type {
 } from "~shared/types"
 import { simulator } from "~simulator"
 
-import { getBoxscore, logOncePerGame } from "./live-boxscore"
-import { sendToOverlay } from "./overlay-tab"
+import { getBoxscore, isFinal, logOncePerGame } from "./live-boxscore"
+import { getOverlayTab, sendToOverlay } from "./overlay-tab"
 import { getLatencyMs } from "./tv-delay"
 
 const BOXSCORE_RETRY_MS = 15000
 const boxscoreRetryAt: Record<string, number> = {}
+
+// Longer than a few missed polls
+const STALE_MS = 15000
 
 const ROSTER_TTL_MS = 60 * 1000
 const AUTO_REFRESH_COOLDOWN_MS = 5000
@@ -136,7 +139,7 @@ const pushFantasySnapshot = (
 // Pulls today's scoreboard + boxscores and matches them to the active roster.
 // `immediate` bypasses the TV-delay buffer (used by the manual refresh button).
 export const fetchFantasyData = async (opts: { immediate?: boolean } = {}) => {
-  if (simulator.isRunning() || !fantasyEnabled()) return
+  if (simulator.isRunning() || !fantasyEnabled() || !getOverlayTab()) return
   if (fantasySyncing) {
     // A sync is already running: queue exactly one follow-up for a refresh
     if (opts.immediate) {
@@ -205,7 +208,9 @@ export const fetchFantasyData = async (opts: { immediate?: boolean } = {}) => {
             // Shared with the main poll: same response, same timestamp
             const box = await getBoxscore(g.gameId)
             boxscores[g.gameId] = box.game ?? null
-            boxFetchedAts.push(box.fetchedAt)
+            // Finished games are cached for longer. Counting their age would
+            // make live stats look older than they are and beat the TV delay.
+            if (!isFinal(box.game)) boxFetchedAts.push(box.fetchedAt)
             delete boxscoreRetryAt[g.gameId]
           } catch (err) {
             boxscores[g.gameId] = null
@@ -244,6 +249,15 @@ export const fetchFantasyData = async (opts: { immediate?: boolean } = {}) => {
       fetchFantasyData({ immediate: true })
     }
   }
+}
+
+// The overlay was turned on. Drops data from before a break, as the bar does.
+export const resumeFantasyFeed = () => {
+  const last = fantasyBuffer.at(-1)
+  // Timestamp 0 is not live data
+  if (last?.timestamp && Date.now() - last.timestamp > STALE_MS)
+    fantasyBuffer = []
+  return fetchFantasyData()
 }
 
 // Fantasy broadcaster: same TV-delay selection as the main Statbug broadcaster

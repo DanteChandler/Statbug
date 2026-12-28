@@ -12,13 +12,15 @@ import { simulator } from "~simulator"
 import {
   getLatestFantasy,
   pushSimulatedFantasy,
-  refreshFantasy
+  refreshFantasy,
+  resumeFantasyFeed
 } from "./fantasy-feed"
-import { changeGame } from "./main-feed"
+import { changeGame, resumeMainFeed } from "./main-feed"
 import {
   canShowOverlay,
   clearOtherTabs,
   sendModeToTab,
+  setOverlayMode,
   setOverlayTab
 } from "./overlay-tab"
 import { startSimulation, stopSimulation } from "./simulation"
@@ -35,8 +37,12 @@ const setDisplayMode = (mode: string, targetTabId: number | undefined) => {
 
   if (targetTabId) {
     setOverlayTab(mode === "off" ? null : targetTabId)
+    setOverlayMode(mode)
     clearOtherTabs(targetTabId)
     sendModeToTab(targetTabId, mode)
+    // Nothing was downloaded while it was off, so don't wait for the next poll.
+    // The bar goes first so the sidebar can reuse its boxscore.
+    if (mode !== "off") resumeMainFeed().then(resumeFantasyFeed)
   } else {
     clearOtherTabs(null)
     setOverlayTab(null)

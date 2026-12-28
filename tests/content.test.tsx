@@ -380,6 +380,21 @@ describe("keepalive", () => {
     expect(mock.chrome.runtime.connect).not.toHaveBeenCalled()
   })
 
+  it("does not connect from a tab without the overlay", async () => {
+    await mount({ displayMode: "off" })
+    // Turned on somewhere else
+    await store({ displayMode: "both" })
+    expect(mock.chrome.runtime.connect).not.toHaveBeenCalled()
+  })
+
+  it("connects when data arrives, even if it missed being turned on", async () => {
+    await mount({ displayMode: "off" })
+    receive(boxscoreMessage())
+    expect(mock.chrome.runtime.connect).toHaveBeenCalledTimes(1)
+    receive(boxscoreMessage())
+    expect(mock.chrome.runtime.connect).toHaveBeenCalledTimes(1)
+  })
+
   it("reconnects when the worker restarts", async () => {
     await mount({ displayMode: "statbug" })
     act(() => void port().onDisconnect.emit())

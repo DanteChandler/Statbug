@@ -97,8 +97,8 @@ src/
 
 ### Data flow
 
-1. `pollTick` runs every 5s: `fetchGameData` (selected game), then `fetchFantasyData` (only in `fantasy`/`both` mode with a valid ESPN config).
-2. Both use `getBoxscore`, which de-dupes requests for 2s and stamps a shared `fetchedAt`. This keeps the bar and sidebar on the same moment, so don't bypass it.
+1. `pollTick` runs every 5s: `fetchGameData` (selected game), then `fetchFantasyData` (only in `fantasy`/`both` mode with a valid ESPN config). Neither downloads anything unless a tab is showing it; turning the overlay on polls straight away.
+2. Both use `getBoxscore`, which de-dupes requests for 2s (60s once a game is final) and stamps a shared `fetchedAt`. This keeps the bar and sidebar on the same moment, so don't bypass it.
 3. Snapshots go into `dataBuffer` and `fantasyBuffer` (max 120 each). Broadcasters run every 1s, choose one with `pickDelayed`, and send it to `overlayTargetTabId` only.
 4. The content script receives `UPDATE_BOXSCORE` and `UPDATE_FANTASY`. The same snapshot is re-sent every second, so receivers de-dupe on `fetchedAt` / `updatedAt`. Without that, the sidebar's local clocks freeze.
 5. When the simulator stops, `RESET_BOXSCORE` and `RESET_FANTASY` clear its mock data from the bar and sidebar.
@@ -120,8 +120,8 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 ### Things to preserve
 
-- **Service worker lifetime:** Chrome suspends idle workers, which kills `setInterval`. The `statbug-keepalive` port (20s ping from the overlay) and the 1-minute alarm both exist to prevent stalled polling. In-memory state is lost if the worker restarts.
-- **NBA requests:** try the CDN first, then the S3 fallback. A `declarativeNetRequest` rule rewrites headers for the extension's own NBA requests only; keep its `initiatorDomains` restriction. A 403/404 on a boxscore usually means the game hasn't started.
+- **Service worker lifetime:** Chrome suspends idle workers, which kills `setInterval`. The `statbug-keepalive` port (20s ping, from the overlay's tab only) and the 1-minute alarm both exist to prevent stalled polling. In-memory state is lost if the worker restarts.
+- **NBA requests:** try the CDN first, then the S3 fallback. Use `cache: "no-cache"`, not `no-store`: S3 sends about 400 KB of uncompressed play-by-play, and this skips it when nothing has changed. A `declarativeNetRequest` rule rewrites headers for the extension's own NBA requests only; keep its `initiatorDomains` restriction. A 403/404 on a boxscore usually means the game hasn't started.
 - **New API hosts:** add them to `connect-src` in the `package.json` manifest CSP as well as to host permissions if needed. Update `PRIVACY.md` when data use or permissions change.
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats. Never match on surname alone; that can show a teammate's stats. If a player wrongly shows zeros because ESPN and NBA.com use different first names, add the pair to `src/fantasy/nicknames.ts`.

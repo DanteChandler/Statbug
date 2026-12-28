@@ -32,7 +32,9 @@ export const fetchJsonFromCandidates = async (urls: string[]) => {
   for (const url of urls) {
     try {
       const res = await fetch(url, {
-        cache: "no-store",
+        // Always asks the server, but an unchanged file isn't sent again. The
+        // play-by-play alone is about 400 KB when it comes from S3.
+        cache: "no-cache",
         headers: NBA_HEADERS
       })
 
