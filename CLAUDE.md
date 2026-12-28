@@ -35,7 +35,7 @@ There is no linter. CI (`.github/workflows/ci.yml`) runs the type check, tests a
 
 ## Testing
 
-Tests use Vitest and live in `tests/`, which mirrors `src/`. Shared mocks and sample data are in `tests/helpers/`.
+Tests use Vitest and live in `tests/`, which mirrors `src/`. Shared mocks and sample data are in `tests/helpers/`; `setup.ts` there runs before every test file.
 
 - Run the type check and tests before every commit, and the build too when changing entry files, dependencies or the manifest.
 - New logic needs tests, including edge cases. Put it in a module without `chrome.*` or React where possible, and test it directly.
@@ -71,6 +71,7 @@ src/
 │   ├── useKeepalive.ts    # holds the port open
 │   ├── stat-events.ts     # which stats changed, what the 4th slot shows
 │   ├── player-card.ts     # props and dropdown rows shared by both cards
+│   ├── streaks/           # fire and frost: StreakEffects, StreakLabel, renderer.ts (WebGL), shader.ts, timing.ts
 │   ├── layout.ts, clock.ts, animations.ts, team-colors.ts
 │   └── components/        # PlayerCard, CompactPlayerCard, PlayByPlayStrip, ...
 ├── fantasy/               # FantasySidebar, FantasyPlayerCard, and:
@@ -81,6 +82,7 @@ src/
 ├── nba/
 │   ├── api.ts             # URLs, CDN -> S3 fallback fetch
 │   ├── boxscore.ts        # builds the UPDATE_BOXSCORE message
+│   ├── streaks.ts         # hot and cold teams and players, from the play-by-play
 │   ├── teams.ts           # team names and logo URLs by tricode
 │   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
@@ -103,10 +105,17 @@ src/
 
 Fantasy snapshots skip the TV delay on manual refresh or when no roster game is live. The ESPN roster is cached for 60s.
 
+### Streaks
+
+- `getStreaks` works out every streak from the full play-by-play on each poll and puts it in the `UPDATE_BOXSCORE` payload, so it follows the TV delay. It sorts by `orderNumber` because the NBA lists some plays out of order, and uses game clock only.
+- An effect's `level` rises at each milestone. The overlay compares it with the previous payload (`getNewMilestones`) and plays the big animation and the 4-second label only then. A streak that was already going when the game opened gets neither.
+- All effects share one WebGL context, drawn at 30fps. `prepareEffects` compiles the shader in the background when the bar appears; compiling it on first use froze the page for over a second. Don't read `LINK_STATUS` before `isReady` allows it.
+- `StreakEffects` needs a positioned parent with `isolation: isolate`.
+
 ### Settings and modes
 
 - Settings live in `chrome.storage.local`, called directly. `@plasmohq/storage` is not installed.
-- `displayMode`: `off | statbug | fantasy | both` (default `statbug`). `fourthStatMode`: `fouls | fpts` (default `fouls`).
+- `displayMode`: `off | statbug | fantasy | both` (default `statbug`). `fourthStatMode`: `fouls | fpts` (default `fouls`). `streakEffects`: boolean (default on).
 - The content script reacts to both storage changes and runtime messages. Changing the display mode from the popup also makes the active tab the overlay target.
 
 ### Things to preserve
@@ -133,7 +142,7 @@ The simulator plays a scripted LAL @ BOS 4th quarter, so the UI can be tested wi
 3. Pick a display mode. Use **Fantasy** or **Both** to include the sidebar; from Off or Statbug, starting the simulator uses Statbug mode.
 4. Click **Start Simulation**. Stop it with the same button, or by setting the display mode to Off.
 
-It advances every 3.5s through 11 steps (about 38s), then resets and loops:
+It advances every 3.5s through 19 steps (about 67s), then resets and loops:
 
 | Step | Top bar event | Checks |
 | --- | --- | --- |
@@ -148,6 +157,14 @@ It advances every 3.5s through 11 steps (about 38s), then resets and loops:
 | 8 | Holiday rebound and assist, Tatum 3PT | Several flashes at once |
 | 9 | Brown's 4th foul | Foul-danger color |
 | 10 | LeBron free throws | Scoring animation |
+| 11 | LeBron 3PT | |
+| 12 | LeBron 3PT, 8-0 run | LeBron hot, faint team fire |
+| 13 | Davis dunk, 10-0 run | Team on fire |
+| 14 | Reaves 3PT, Tatum's 5th straight miss | Tatum cold, no new team label |
+| 15 | LeBron miss, Davis basket, 15-0 run | LeBron cools off, second team milestone |
+| 16 | Brown 3PT | Team fire ends |
+| 17 | 7 straight Lakers misses | Team cold |
+| 18 | 10 straight misses, 3 minutes without points | Second cold milestone |
 
 The sidebar gets 9 mock players: 5 live, 2 upcoming, 2 final. Jokić passes other live players during the loop to exercise sorting, and Giannis reaches 4 then 5 fouls to exercise the foul indicator. No ESPN URL is needed.
 
