@@ -11,7 +11,7 @@ import {
   isNotYetAvailable,
   scoreboardUrls
 } from "~nba/api"
-import { pickDelayed } from "~shared/delay"
+import { mayHaveJustEnded, pickDelayed } from "~shared/delay"
 import type {
   EspnConfig,
   EspnRosterEntry,
@@ -121,10 +121,14 @@ const pushFantasySnapshot = (
   }
 
   // Deliver right away (skipping the TV-delay buffer) for manual refreshes and
-  // whenever no roster game is live, since there is nothing to spoil. Live
-  // games keep going through the delayed broadcaster.
-  const noLiveGames = players.every((p) => p.status !== "live")
-  if (immediate || noLiveGames) {
+  // whenever there is nothing to spoil. Live games, and those that may have
+  // just ended, go through the delayed broadcaster.
+  const canSpoil = players.some(
+    (p) =>
+      p.status === "live" ||
+      (p.status === "final" && mayHaveJustEnded(p.tipoffUtc))
+  )
+  if (immediate || !canSpoil) {
     // Timestamp 0: old enough to show whatever the delay is
     fantasyBuffer = [{ timestamp: 0, payload }]
     lastBroadcastFantasy = payload
@@ -246,7 +250,7 @@ export const fetchFantasyData = async (opts: { immediate?: boolean } = {}) => {
       fantasyRefreshQueued = false
       cachedRoster = null
       rosterFetchedAt = 0
-      fetchFantasyData({ immediate: true })
+      fetchFantasyData()
     }
   }
 }
@@ -277,7 +281,8 @@ export const broadcastFantasy = () => {
 }
 
 /**
- * Forces an immediate roster + scoreboard sync (manual ↻ or sidebar mount).
+ * Syncs the roster and scoreboard now (manual ↻ or sidebar mount). Only the
+ * button skips the TV delay.
  * Returns the reply for the sidebar.
  */
 export const refreshFantasy = (source: unknown) => {
@@ -286,7 +291,8 @@ export const refreshFantasy = (source: unknown) => {
   }
   // Automatic requests (sidebar mounting in several tabs) are throttled;
   // the manual button always goes through.
-  if (source !== "manual") {
+  const immediate = source === "manual"
+  if (!immediate) {
     if (Date.now() - lastAutoRefreshAt < AUTO_REFRESH_COOLDOWN_MS) {
       return { ok: true, throttled: true }
     }
@@ -294,11 +300,11 @@ export const refreshFantasy = (source: unknown) => {
   }
   if (fantasySyncing) {
     fantasyRefreshQueued = true
-    fantasyImmediateNext = true
+    if (immediate) fantasyImmediateNext = true
   } else {
     cachedRoster = null
     rosterFetchedAt = 0
-    fetchFantasyData({ immediate: true })
+    fetchFantasyData({ immediate })
   }
   return { ok: true }
 }

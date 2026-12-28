@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react"
 
+import { normalizeDelaySeconds } from "~shared/delay"
+import { getOverlayProblem } from "~shared/overlay-support"
+import type { OverlayProblem } from "~shared/overlay-support"
 import {
   normalizeDisplayMode,
   normalizeFourthStatMode,
@@ -22,6 +25,8 @@ import { Scoreboard } from "./components/Scoreboard"
 import { SimulatorCard } from "./components/SimulatorCard"
 import { StreakSetting } from "./components/StreakSetting"
 import { TvDelay } from "./components/TvDelay"
+import { holdBackFinals, recordFinals } from "./game-status"
+import type { FinalSeenAt } from "./game-status"
 import { fetchLeagueScheduleJsonDirectly, fetchScheduleJson } from "./schedule"
 
 import "./style.css"
@@ -34,6 +39,12 @@ const tabs: { label: string; value: Tab }[] = [
   { label: "Schedule", value: "schedule" }
 ]
 
+const overlayProblems: Record<OverlayProblem, string> = {
+  refresh: "Refresh this page, then open Statbug again.",
+  unsupported:
+    "Statbug can't run on this page. Open the site you're watching on and try there."
+}
+
 export default function GameSelectorPopup() {
   // --- State Management ---
   const [tab, setTab] = useState<Tab>("games")
@@ -44,6 +55,10 @@ export default function GameSelectorPopup() {
   const [latencySeconds, setLatencySeconds] = useState<number>(0)
   const [latencySaved, setLatencySaved] = useState(false)
   const [displayMode, setDisplayMode] = useState<DisplayMode>("off")
+  // Why the overlay couldn't be turned on in this tab
+  const [problem, setProblem] = useState<OverlayProblem | null>(null)
+  const [finalSeenAt, setFinalSeenAt] = useState<FinalSeenAt>({})
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
   const [streakEffects, setStreakEffects] = useState(true)
   const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
@@ -57,8 +72,16 @@ export default function GameSelectorPopup() {
 
   useEffect(() => {
     const loadSchedule = (data: any) => {
-      setGames(data.scoreboard?.games || [])
-      setLoading(false)
+      const loaded: any[] = data.scoreboard?.games || []
+      chrome.storage.local.get(["finalSeenAt"], (result) => {
+        const now = Date.now()
+        const seenAt = recordFinals(loaded, result.finalSeenAt ?? {}, now)
+        chrome.storage.local.set({ finalSeenAt: seenAt })
+        setFinalSeenAt(seenAt)
+        setNowMs(now)
+        setGames(loaded)
+        setLoading(false)
+      })
     }
 
     const fetchScheduleDirectly = async (reason?: string) => {
@@ -178,7 +201,7 @@ export default function GameSelectorPopup() {
               setEspnLeagueUrl(result.espnLeagueUrl)
             if (result.espnConfig) setEspnConfig(result.espnConfig)
             if (result.selectedGameId) setSelectedGame(result.selectedGameId)
-            if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
+            setLatencySeconds(normalizeDelaySeconds(result.delaySeconds))
           }
         )
 
@@ -214,14 +237,31 @@ export default function GameSelectorPopup() {
     }
   }, [])
 
-  const getActiveTabId = async () => {
+  const shownGames = holdBackFinals(
+    games,
+    finalSeenAt,
+    latencySeconds * 1000,
+    nowMs
+  )
+  const isHoldingBack = shownGames.some((game, i) => game !== games[i])
+
+  // Show a held back final score once the delay has passed
+  useEffect(() => {
+    if (!isHoldingBack) return
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [isHoldingBack])
+
+  const getActiveTab = async () => {
     const [tab] = await chrome.tabs.query({
       active: true,
       currentWindow: true
     })
 
-    return tab?.id
+    return tab
   }
+
+  const getActiveTabId = async () => (await getActiveTab())?.id
 
   const handleSelectGame = (gameId: string) => {
     setSelectedGame(gameId)
@@ -234,18 +274,28 @@ export default function GameSelectorPopup() {
   }
 
   const handleSetLatency = () => {
+    const seconds = normalizeDelaySeconds(latencySeconds)
     if (chrome?.runtime?.sendMessage) {
       chrome.runtime
-        .sendMessage({ type: "SET_LATENCY", seconds: latencySeconds })
+        .sendMessage({ type: "SET_LATENCY", seconds })
         .catch(() => {})
+      setLatencySeconds(seconds)
       setLatencySaved(true)
       setTimeout(() => setLatencySaved(false), 2000)
     }
   }
 
-  const handleSetDisplayMode = (mode: DisplayMode) => {
+  // Says why if the overlay can't be turned on in this tab
+  const checkTab = async () => {
+    const found = await getOverlayProblem(await getActiveTab())
+    setProblem(found)
+    return !found
+  }
+
+  const handleSetDisplayMode = async (mode: DisplayMode) => {
     // Already off here. Sending it would turn off the overlay in another tab.
     if (mode === "off" && displayMode === "off") return
+    if (mode !== "off" && !(await checkTab())) return
     setDisplayMode(mode)
     if (chrome?.storage?.local) chrome.storage.local.set({ displayMode: mode })
     if (chrome?.runtime?.sendMessage)
@@ -297,6 +347,7 @@ export default function GameSelectorPopup() {
         })
       }
     } else {
+      if (!(await checkTab())) return
       const tabId = await getActiveTabId()
       // Keep fantasy/both so the mock sidebar shows immediately
       if (displayMode !== "fantasy" && displayMode !== "both") {
@@ -322,7 +373,7 @@ export default function GameSelectorPopup() {
   return (
     <div className="popup">
       <Scoreboard
-        game={games.find((game) => game.gameId === selectedGame)}
+        game={shownGames.find((game) => game.gameId === selectedGame)}
         hideLiveScores={latencySeconds > 0}
         title={
           // 5 clicks toggle developer mode
@@ -334,6 +385,11 @@ export default function GameSelectorPopup() {
       />
       <div className="controls">
         <DisplayModePicker mode={displayMode} onChange={handleSetDisplayMode} />
+        {problem && (
+          <p className="problem" role="status">
+            {overlayProblems[problem]}
+          </p>
+        )}
         {showDevControls && (
           <SimulatorCard
             running={isSimulating}
@@ -365,7 +421,7 @@ export default function GameSelectorPopup() {
               </button>
             )}
             <GameList
-              games={games}
+              games={shownGames}
               loading={loading}
               errorMsg={errorMsg}
               selectedGame={selectedGame}

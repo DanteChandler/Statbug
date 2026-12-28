@@ -224,6 +224,44 @@ describe("selected game feed", () => {
     expect(latestScore()).toBe(85)
   })
 
+  it("keeps a new delay and tab that arrive while the saved ones load", async () => {
+    vi.resetModules()
+    const { chrome, store } = createChromeMock({
+      ...watching,
+      delaySeconds: 10
+    })
+    vi.stubGlobal("chrome", chrome)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({}, 404))
+    )
+    // Storage answers with what was saved when it was asked
+    const saved = { ...store }
+    chrome.storage.local.get.mockImplementation(
+      (_keys: any, cb: any) => void setTimeout(() => cb(saved), 5)
+    )
+    await import("~background")
+    const send = (msg: any) => chrome.runtime.onMessage.emit(msg, {}, vi.fn())
+    send({ type: "SET_LATENCY", seconds: 40 })
+    send({ type: "SET_DISPLAY_MODE", mode: "off", tabId: 1 })
+    await tick(10)
+    const { getLatencyMs } = await import("~background/tv-delay")
+    const { getOverlayTab } = await import("~background/overlay-tab")
+    expect(getLatencyMs()).toBe(40000)
+    expect(getOverlayTab()).toBeNull()
+  })
+
+  it("limits a delay that is longer than the history it keeps", async () => {
+    const { send, store, sent } = await bootWatching({
+      stored: { ...watching, delaySeconds: 900 },
+      routes: liveRoutes()
+    })
+    await tick(125000)
+    expect(sent("UPDATE_BOXSCORE").length).toBeGreaterThan(0)
+    await send({ type: "SET_LATENCY", seconds: 900 })
+    expect(store.delaySeconds).toBe(120)
+  })
+
   it("shows nothing until the saved TV delay has passed", async () => {
     const { routes, sent } = await bootWatching({
       stored: { ...watching, delaySeconds: 30 },
@@ -731,6 +769,54 @@ describe("fantasy feed", () => {
     expect(latest()).toBe(25)
     await tick(5000)
     expect(latest()).toBe(40)
+  })
+
+  it("delays live games when the sidebar opens, but not the button", async () => {
+    const { send, sent } = await bootBackground({
+      stored: { ...fantasyOn, delaySeconds: 30 },
+      routes: liveRoutes()
+    })
+    await send({ type: "REFRESH_FANTASY", source: "auto" })
+    await tick(25000)
+    expect(sent("UPDATE_FANTASY")).toEqual([])
+    expect(sent("WAITING_FANTASY").length).toBeGreaterThan(0)
+    await send({ type: "REFRESH_FANTASY", source: "manual" })
+    expect(sent("UPDATE_FANTASY")).toHaveLength(1)
+  })
+
+  it("keeps the delay when the sidebar opens during a sync", async () => {
+    const { send, sent } = await bootBackground({
+      stored: { ...fantasyOn, delaySeconds: 30 },
+      routes: {
+        ...liveRoutes(),
+        "fantasy.espn.com": () =>
+          new Promise((r) => setTimeout(() => r(espnLeague()), 1000))
+      }
+    })
+    await send({ type: "REFRESH_FANTASY", source: "auto" })
+    await tick(20000)
+    expect(sent("UPDATE_FANTASY")).toEqual([])
+  })
+
+  it("holds back the end of the last live game", async () => {
+    const startedAt = { gameTimeUTC: "2026-12-28T17:30:00Z" }
+    const { routes, sent } = await bootBackground({
+      stored: { ...fantasyOn, delaySeconds: 30 },
+      routes: {
+        ...liveRoutes(),
+        todaysScoreboard: scoreboard([nbaGame(startedAt)])
+      }
+    })
+    await tick(60000)
+    routes.todaysScoreboard = scoreboard([
+      nbaGame({ ...startedAt, gameStatus: 3 })
+    ])
+    routes.boxscore_G1 = { game: nbaBoxscoreGame({ gameStatus: 3 }) }
+    await tick(29000)
+    const latest = () => sent("UPDATE_FANTASY").at(-1).players[0].status
+    expect(latest()).toBe("live")
+    await tick(10000)
+    expect(latest()).toBe("final")
   })
 
   it("skips the delay when no game is live", async () => {

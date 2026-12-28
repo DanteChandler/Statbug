@@ -17,7 +17,8 @@ Statbug stores a small amount of data locally in Chrome storage:
 - Selected NBA game ID
 - Selected overlay target tab ID
 - Display mode, fourth stat slot choice, and whether the fantasy sidebar is collapsed
-- TV delay setting
+- TV delay and streak effects settings
+- Today's finished games and when the popup first saw each one, so that a TV delay can hold back final scores
 - Developer mode setting
 - A cached copy of the NBA schedule (teams and start times), and when it was fetched
 - If you set up the fantasy sidebar: your ESPN team URL, the league ID, team ID and season taken from it, and the status of the last ESPN request (such as whether you need to sign in)
@@ -52,11 +53,9 @@ Statbug asks for access to web pages so it can draw the overlay on the tab selec
 Statbug uses:
 
 - `storage` to save the data listed above.
-- `tabs` to target the tab selected by the user.
 - `alarms` to keep live updates running in the background.
 - `declarativeNetRequest` to adjust request headers on NBA data requests so that they work reliably.
-- `<all_urls>` so the overlay can appear on the user-selected web page.
-- `*://*.espn.com/*` to request your fantasy roster from ESPN.
+- `<all_urls>` so the overlay can appear on the user-selected web page, and to request NBA data and your ESPN fantasy roster.
 
 ## Limited Use
 

@@ -1,9 +1,42 @@
 import { describe, expect, it } from "vitest"
 
-import { pickDelayed } from "~shared/delay"
+import {
+  mayHaveJustEnded,
+  normalizeDelaySeconds,
+  pickDelayed
+} from "~shared/delay"
 
 const at = (...timestamps: number[]) =>
   timestamps.map((timestamp) => ({ timestamp }))
+
+describe("normalizeDelaySeconds", () => {
+  it.each([
+    [30, 30],
+    [0, 0],
+    [120, 120],
+    [900, 120],
+    [-5, 0],
+    [NaN, 0],
+    [undefined, 0]
+  ])("turns %s into %s", (value, expected) => {
+    expect(normalizeDelaySeconds(value)).toBe(expected)
+  })
+})
+
+describe("mayHaveJustEnded", () => {
+  const now = Date.parse("2026-12-29T03:00:00Z")
+
+  it.each([
+    ["2026-12-29T00:30:00Z", true],
+    ["2026-12-28T22:00:00Z", false],
+    ["2026-12-28T00:30:00Z", false],
+    ["2026-12-29T03:30:00Z", false],
+    // Unknown start: be careful
+    ["", true]
+  ])("start %s: %s", (startsAt, expected) => {
+    expect(mayHaveJustEnded(startsAt, now)).toBe(expected)
+  })
+})
 
 describe("pickDelayed", () => {
   it("returns null for an empty buffer", () => {

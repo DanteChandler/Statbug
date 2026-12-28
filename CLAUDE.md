@@ -87,7 +87,7 @@ src/
 │   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
 ├── simulator/             # index.ts (timer), script.ts (steps, mock data)
-└── shared/                # delay.ts (pickDelayed), settings.ts, types.ts, theme.ts, TeamLogo.tsx
+└── shared/                # delay.ts (pickDelayed), settings.ts, types.ts, theme.ts, overlay-support.ts (can Statbug run on this tab), TeamLogo.tsx
 ```
 
 - Import with `./` inside a folder and `~folder/file` across folders (`~` is `src/`). The alias is set in both `tsconfig.json` and `vitest.config.ts`.
@@ -103,7 +103,7 @@ src/
 4. The content script receives `UPDATE_BOXSCORE` and `UPDATE_FANTASY`. The same snapshot is re-sent every second, so receivers de-dupe on `fetchedAt` / `updatedAt`. Without that, the sidebar's local clocks freeze.
 5. When the simulator stops, `RESET_BOXSCORE` and `RESET_FANTASY` clear its mock data from the bar and sidebar.
 
-Fantasy snapshots skip the TV delay on manual refresh or when no roster game is live. The ESPN roster is cached for 60s.
+Fantasy snapshots skip the TV delay on manual refresh, or when no roster game is live or may have just ended (`mayHaveJustEnded`: tip-off less than 5 hours ago). The ESPN roster is cached for 60s.
 
 ### Streaks
 
@@ -122,11 +122,12 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 - **Service worker lifetime:** Chrome suspends idle workers, which kills `setInterval`. The `statbug-keepalive` port (20s ping, from the overlay's tab only) and the 1-minute alarm both exist to prevent stalled polling. In-memory state is lost if the worker restarts.
 - **NBA requests:** try the CDN first, then the S3 fallback. Use `cache: "no-cache"`, not `no-store`: S3 sends about 400 KB of uncompressed play-by-play, and this skips it when nothing has changed. A `declarativeNetRequest` rule rewrites headers for the extension's own NBA requests only; keep its `initiatorDomains` restriction. A 403/404 on a boxscore usually means the game hasn't started.
+- **Permissions:** ask for as few as possible, or the Chrome Web Store may reject the update. `<all_urls>` already covers `tabs.query` by URL, `tab.url` on web pages and every API host.
 - **New API hosts:** add them to `connect-src` in the `package.json` manifest CSP as well as to host permissions if needed. Update `PRIVACY.md` when data use or permissions change.
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats. Never match on surname alone; that can show a teammate's stats. If a player wrongly shows zeros because ESPN and NBA.com use different first names, add the pair to `src/fantasy/nicknames.ts`.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
-- **Spoilers:** with a TV delay set, the popup must not show live scores or clocks. The overlay must never receive data newer than the delay: until there is some, the worker sends `WAITING_BOXSCORE` or `WAITING_FANTASY` instead.
+- **Spoilers:** with a TV delay set, the popup must not show live scores or clocks, or a final score until the delay has passed since it first saw the game finished (`holdBackFinals`). The overlay must never receive data newer than the delay: until there is some, the worker sends `WAITING_BOXSCORE` or `WAITING_FANTASY` instead.
 - **Duplicated code:** `popup/schedule.ts` has a direct-fetch fallback that mirrors `nba/api.ts`. Change both together.
 
 ### Style

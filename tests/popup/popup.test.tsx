@@ -169,6 +169,25 @@ describe("spoilers and prompts", () => {
     }
   )
 
+  it("shows a new final score only once the TV delay has passed", async () => {
+    const finished = nbaGame({
+      gameStatus: 3,
+      gameStatusText: "Final",
+      gameTimeUTC: "2026-12-28T17:30:00Z",
+      awayTeam: { teamTricode: "BOS", score: 98 },
+      homeTeam: { teamTricode: "LAL", score: 101 }
+    })
+    await mount(
+      { delaySeconds: 30 },
+      { FETCH_SCHEDULE: { success: true, data: scoreboard([finished]) } }
+    )
+    expect(screen.queryByText("98")).toBeNull()
+    expect(screen.queryByText("Final")).toBeNull()
+    await act(async () => void vi.advanceTimersByTime(31000))
+    expect(screen.getByText("98")).toBeTruthy()
+    expect(screen.getByText("Final")).toBeTruthy()
+  })
+
   it("asks for a game when the saved one isn't on today", async () => {
     await mount({ selectedGameId: "OLD" }, replies)
     expect(screen.getByText(/Pick a game to follow/)).toBeTruthy()
@@ -224,6 +243,50 @@ describe("settings", () => {
     await click(within(modes).getByRole("button", { name: "Off" }))
     expect(mock.store.displayMode).toBe("both")
     expect(sent("SET_DISPLAY_MODE")).toEqual([])
+  })
+
+  const chooseOnTab = async (tab: any, stored: Record<string, any> = {}) => {
+    await mount({ displayMode: "off", ...stored })
+    mock.chrome.tabs.query.mockResolvedValue([{ id: 1, ...tab }])
+    mock.chrome.tabs.sendMessage.mockRejectedValue(new Error("no receiver"))
+    const modes = screen.getByRole("group", { name: "Display mode" })
+    await click(within(modes).getByRole("button", { name: "Statbug" }))
+  }
+
+  it.each([
+    [{ url: "https://example.com/", status: "complete" }, /Refresh this page/],
+    [{ status: "complete" }, /can't run on this page/],
+    [
+      { url: "https://chromewebstore.google.com/x", status: "complete" },
+      /can't run on this page/
+    ]
+  ])("says why it can't turn on in %j", async (tab, text) => {
+    await chooseOnTab(tab)
+    expect(screen.getByRole("status").textContent).toMatch(text)
+    // An overlay in another tab stays on
+    expect(sent("SET_DISPLAY_MODE")).toEqual([])
+    expect(mock.store.displayMode).toBe("off")
+  })
+
+  it("turns on in a page that is still loading", async () => {
+    await chooseOnTab({ url: "https://example.com/", status: "loading" })
+    expect(screen.queryByRole("status")).toBeNull()
+    expect(sent("SET_DISPLAY_MODE")).toHaveLength(1)
+  })
+
+  it("does not start the simulator where it can't be seen", async () => {
+    await chooseOnTab({ status: "complete" }, { devModeUnlocked: true })
+    await click(screen.getByRole("button", { name: "Start Simulation" }))
+    expect(sent("START_SIMULATION")).toEqual([])
+  })
+
+  it("limits the TV delay to 2 minutes", async () => {
+    await mount()
+    const input = screen.getByLabelText(/TV delay/) as HTMLInputElement
+    fireEvent.change(input, { target: { value: "900" } })
+    await click(screen.getByRole("button", { name: "Save" }))
+    expect(sent("SET_LATENCY")).toEqual([{ type: "SET_LATENCY", seconds: 120 }])
+    expect(input.value).toBe("120")
   })
 
   it("sets the 4th stat", async () => {

@@ -1,3 +1,5 @@
+import { MAX_DELAY_SECONDS } from "~shared/delay"
+
 // How far the viewer's stream is behind live
 export const TvDelay = ({
   seconds,
@@ -20,7 +22,7 @@ export const TvDelay = ({
       className="field"
       type="number"
       min={0}
-      max={120}
+      max={MAX_DELAY_SECONDS}
       value={seconds}
       onChange={(e) => onChange(Number(e.target.value))}
     />
