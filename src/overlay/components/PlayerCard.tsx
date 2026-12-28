@@ -1,7 +1,9 @@
 import { BADGE_FONT } from "~shared/theme"
 
-import { getPlayerDetails } from "../player-card"
+import { getHeadshotFilter, getPlayerDetails } from "../player-card"
 import type { PlayerCardProps } from "../player-card"
+import { StreakEffects } from "../streaks/StreakEffects"
+import { StreakLabel } from "../streaks/StreakLabel"
 import { Chevron } from "./Chevron"
 
 // Horizontal card, used from 1300px up
@@ -15,6 +17,8 @@ export const PlayerCard = ({
   isScorer,
   isRebFlash,
   isAstFlash,
+  streak,
+  milestoneAt,
   isExpanded,
   onToggle
 }: PlayerCardProps) => {
@@ -36,8 +40,12 @@ export const PlayerCard = ({
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
+          position: "relative",
+          isolation: "isolate",
           height: "75px",
           overflow: "hidden",
+          // Keeps the small labels readable over flames and frost
+          textShadow: streak ? "0 1px 2px rgba(0,0,0,0.95)" : undefined,
           cursor: "pointer",
           backgroundColor: isExpanded
             ? `${teamColor}ff`
@@ -50,6 +58,24 @@ export const PlayerCard = ({
               : `linear-gradient(160deg, rgba(255,255,255,0.07) 0%, transparent 55%), linear-gradient(to bottom, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.2) 100%)`,
           transition: "background-color 0.3s ease"
         }}>
+        <StreakEffects
+          streak={streak}
+          milestoneAt={milestoneAt}
+          variant="player"
+        />
+        <StreakLabel
+          streak={streak}
+          milestoneAt={milestoneAt}
+          isCompact={false}
+          style={{
+            position: "absolute",
+            top: "3px",
+            left: "6px",
+            fontSize: "12px",
+            padding: "2px 4px"
+          }}
+        />
+
         {/* Left accent bar */}
         <div
           style={{
@@ -80,9 +106,7 @@ export const PlayerCard = ({
               width: "55px",
               objectFit: "cover",
               objectPosition: "top center",
-              filter: isScorer
-                ? "drop-shadow(0 0 6px #ffdd00)"
-                : "drop-shadow(0 1px 3px rgba(0,0,0,0.8))",
+              filter: getHeadshotFilter(isScorer, streak),
               transition: "filter 0.3s",
               display: "block"
             }}

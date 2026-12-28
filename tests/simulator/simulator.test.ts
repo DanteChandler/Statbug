@@ -60,20 +60,20 @@ describe("running", () => {
     expect(ticks[0].awayTeam.score).toBe(102)
   })
 
-  it("loops back to the starting state after 11 steps", () => {
+  it("loops back to the starting state after 19 steps", () => {
     start()
-    toStep(11)
-    expect(ticks).toHaveLength(12)
-    expect(ticks[11]).toEqual(ticks[0])
-    toStep(11)
-    expect(ticks[22]).toEqual(ticks[0])
+    toStep(19)
+    expect(ticks).toHaveLength(20)
+    expect(ticks[19]).toEqual(ticks[0])
+    toStep(19)
+    expect(ticks[38]).toEqual(ticks[0])
   })
 })
 
 describe("main game script", () => {
   beforeEach(() => {
     start()
-    toStep(10)
+    toStep(18)
   })
 
   it.each([
@@ -88,7 +88,10 @@ describe("main game script", () => {
     [8, "J. Holiday", "ast", 1],
     [8, "J. Tatum", "pts", 3],
     [9, "J. Brown", "fouls", 1],
-    [10, "L. James", "pts", 2]
+    [10, "L. James", "pts", 2],
+    [12, "L. James", "tpm", 1],
+    [14, "J. Tatum", "fga", 2],
+    [17, "R. Hachimura", "fga", 4]
   ])("step %d: %s %s +%d", (step, name, stat, change) => {
     expect(player(ticks[step], name)[stat]).toBe(
       player(ticks[step - 1], name)[stat] + change
@@ -131,6 +134,42 @@ describe("main game script", () => {
   })
 })
 
+describe("streaks", () => {
+  // Everything showing at a step, e.g. { away: "10-0 run", "2544": "3 made" }
+  const showing = (step: number) => {
+    const { away, home, players } = ticks[step].streaks
+    return Object.fromEntries(
+      Object.entries<any>({ ...players, away, home })
+        .filter(([, effect]) => effect)
+        .map(([key, effect]) => [key, effect.label])
+    )
+  }
+
+  it.each([
+    [0, {}],
+    [10, {}],
+    [11, {}],
+    [12, { away: "", "2544": "3 made" }],
+    [13, { away: "10-0 run", "2544": "3 made" }],
+    [14, { away: "13-0 run", "2544": "3 made", "1628369": "5 missed" }],
+    [15, { away: "15-0 run", "1628369": "5 missed" }],
+    [16, { "1628369": "5 missed" }],
+    [17, { away: "7 straight misses", "1628369": "5 missed" }],
+    [
+      18,
+      {
+        away: "10 straight misses, no points in 3 min",
+        "1628369": "5 missed"
+      }
+    ],
+    [19, {}]
+  ])("step %d", (step, expected) => {
+    start()
+    toStep(19)
+    expect(showing(step)).toEqual(expected)
+  })
+})
+
 describe("mock fantasy roster", () => {
   beforeEach(start)
 
@@ -153,7 +192,7 @@ describe("mock fantasy roster", () => {
     expect(fantasy("LeBron James").stats.pts).toBe(
       player(ticks[10], "L. James").pts
     )
-    expect(fantasy("LeBron James").statusText).toBe("Q4 1:04")
+    expect(fantasy("LeBron James").statusText).toBe("Q4 7:04")
   })
 
   it("moves Jokić to the top during the loop", () => {
@@ -175,7 +214,7 @@ describe("mock fantasy roster", () => {
 
   it("resets the other games when the loop restarts", () => {
     const first = fantasy("Nikola Jokić")
-    toStep(11)
+    toStep(19)
     expect(fantasy("Nikola Jokić")).toEqual(first)
   })
 })

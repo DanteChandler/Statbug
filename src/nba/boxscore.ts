@@ -1,4 +1,5 @@
 import { formatMinutes } from "./format"
+import { getStreaks, NO_STREAKS } from "./streaks"
 
 // Helper function to extract and format stats for the 5 players currently on the court
 export const getOnCourtPlayers = (team: any) => {
@@ -102,6 +103,15 @@ export const buildBoxscorePayload = (
     latestPlay: latestPlay.text,
     latestPlayClock: latestPlay.clock,
     latestPlayPeriod: latestPlay.period,
+    // Hot and cold teams and players, for the overlay's fire and frost
+    streaks:
+      game.gameStatus === 2
+        ? getStreaks(
+            actions,
+            game.awayTeam.teamTricode,
+            game.homeTeam.teamTricode
+          )
+        : NO_STREAKS,
     awayTeam: {
       score: game.awayTeam.score,
       tricode: game.awayTeam.teamTricode,

@@ -15,6 +15,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.{ts,tsx}"],
+    setupFiles: ["tests/helpers/setup.ts"],
     // Tip-off times are formatted in local time, so pin the timezone
     env: { TZ: "America/New_York" },
     restoreMocks: true,

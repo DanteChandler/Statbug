@@ -3,6 +3,7 @@ import type { DisplayMode, EspnConfig, FourthStatMode, Settings } from "./types"
 export const DEFAULT_SETTINGS: Settings = {
   displayMode: "statbug",
   fourthStatMode: "fouls",
+  streakEffects: true,
   espnLeagueUrl: "",
   espnConfig: null
 }
@@ -21,6 +22,10 @@ export const normalizeFourthStatMode = (mode: unknown): FourthStatMode => {
     ? mode
     : DEFAULT_SETTINGS.fourthStatMode
 }
+
+// On unless it was turned off
+export const normalizeStreakEffects = (value: unknown): boolean =>
+  value !== false
 
 // ESPN names a season after the year it ends in, so 2026-27 is 2027. Switches
 // to the new season on October 1, before the first games.
@@ -54,6 +59,7 @@ export const getSettings = (): Promise<Settings> =>
         resolve({
           displayMode: normalizeDisplayMode(result?.displayMode),
           fourthStatMode: normalizeFourthStatMode(result?.fourthStatMode),
+          streakEffects: normalizeStreakEffects(result?.streakEffects),
           espnLeagueUrl:
             typeof result?.espnLeagueUrl === "string"
               ? result.espnLeagueUrl

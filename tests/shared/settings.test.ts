@@ -122,6 +122,15 @@ describe("getSettings and setSetting", () => {
     })
   })
 
+  it.each([
+    [undefined, true],
+    [true, true],
+    [false, false]
+  ])("streak effects stored as %s", async (streakEffects, expected) => {
+    vi.stubGlobal("chrome", createChromeMock({ streakEffects }).chrome)
+    expect((await getSettings()).streakEffects).toBe(expected)
+  })
+
   it("writes a single key", () => {
     const { chrome, store } = createChromeMock()
     vi.stubGlobal("chrome", chrome)
