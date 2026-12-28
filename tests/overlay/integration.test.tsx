@@ -2,11 +2,14 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { bootBackground } from "../helpers/background"
+import { bootBackground, liveRoutes } from "../helpers/background"
 
 // Connects the real service worker to the real overlay
-const connect = async (stored: Record<string, any>) => {
-  const worker = await bootBackground({ stored })
+const connect = async (
+  stored: Record<string, any>,
+  routes: Record<string, any> = {}
+) => {
+  const worker = await bootBackground({ stored, routes })
   const { runtime, tabs } = worker.chrome
   const workerListeners = runtime.onMessage.listeners()
 
@@ -56,13 +59,28 @@ describe("simulator in the overlay", () => {
     expect(screen.queryByTitle("Nikola Jokić")).toBeNull()
   })
 
-  // KNOWN BUG: only the sidebar is told to reset, so without a selected game
-  // the bar stays on the simulator's last frame
-  it.fails("clears the bar when stopped with no game selected", async () => {
+  it("clears the bar when stopped with no game selected", async () => {
     const { send } = await connect({ displayMode: "both" })
     await send({ type: "START_SIMULATION", tabId: 1 })
     await send({ type: "STOP_SIMULATION" })
     await act(async () => void (await vi.advanceTimersByTimeAsync(10000)))
     expect(bar()).toBeNull()
+  })
+
+  it("returns to the selected game when stopped", async () => {
+    const { send } = await connect(
+      { displayMode: "both", selectedGameId: "G1", overlayTargetTabId: 1 },
+      liveRoutes()
+    )
+    const wait = (ms: number) =>
+      act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+    await wait(6000)
+    expect(bar()!.textContent).toContain("L. James")
+    await send({ type: "START_SIMULATION", tabId: 1 })
+    expect(bar()!.textContent).toContain("K. Porzingis")
+    await send({ type: "STOP_SIMULATION" })
+    await wait(1000)
+    expect(bar()!.textContent).toContain("L. James")
+    expect(bar()!.textContent).not.toContain("K. Porzingis")
   })
 })

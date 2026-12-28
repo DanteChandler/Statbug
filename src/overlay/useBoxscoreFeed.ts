@@ -66,6 +66,26 @@ export const useBoxscoreFeed = () => {
     flashTimers.current[type] = setTimeout(clear, ms)
   }
 
+  const clearFlashTimers = () => {
+    statEventTimers.current.forEach((t) => clearTimeout(t))
+    statEventTimers.current.clear()
+    Object.values(flashTimers.current).forEach((t) => clearTimeout(t))
+    flashTimers.current = {}
+  }
+
+  // Simulator stopped: hide the bar until real data arrives
+  const reset = () => {
+    clearFlashTimers()
+    setStatEvents(new Map())
+    setScoringPlayerId(null)
+    setScoringTricode(null)
+    setRebFlashId(null)
+    setAstFlashId(null)
+    prevDataRef.current = null
+    clockAnchorRef.current = null
+    setData(null)
+  }
+
   // Triggers a stat event on a player — resets the 10s timer if they already have one
   const triggerStatEvent = (playerId: string, stat: StatEvent["stat"]) => {
     // Clear existing timer for this player if there is one
@@ -127,6 +147,10 @@ export const useBoxscoreFeed = () => {
     const handleMessage = (msg: any) => {
       if (msg.type === "SET_DISPLAY_MODE") {
         setDisplayMode(normalizeDisplayMode(msg.mode))
+        return
+      }
+      if (msg.type === "RESET_BOXSCORE") {
+        reset()
         return
       }
       if (msg.type !== "UPDATE_BOXSCORE") return
@@ -206,9 +230,7 @@ export const useBoxscoreFeed = () => {
       chrome.runtime.onMessage.removeListener(handleMessage)
       chrome.storage.onChanged.removeListener(handleStorageChange)
       clearInterval(ticker)
-      // Clear all flash timers on unmount
-      statEventTimers.current.forEach((t) => clearTimeout(t))
-      Object.values(flashTimers.current).forEach((t) => clearTimeout(t))
+      clearFlashTimers()
     }
   }, [])
 

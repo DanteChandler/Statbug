@@ -276,6 +276,16 @@ describe("stat events", () => {
     expect(nameColor()).toBe("white")
   })
 
+  it("clears the bar and any flashes on reset", async () => {
+    await start("fouls")
+    receive(boxscoreMessage({ blk: 1, pts: 22 }))
+    receive({ type: "RESET_BOXSCORE" })
+    expect(bar()).toBeNull()
+    receive(boxscoreMessage({ blk: 1, pts: 22 }))
+    expect(card().textContent).toContain("2PF")
+    expect(nameColor()).toBe("white")
+  })
+
   it("ignores repeated copies of a snapshot", async () => {
     await mount()
     receive(boxscoreMessage({}, { fetchedAt: 1 }))

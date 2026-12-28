@@ -36,7 +36,8 @@ export const startSimulation = (targetTabId: number | undefined) => {
   })
 }
 
-// Stops the simulator and cleanly hands the sidebar back to real polling
+// Stops the simulator, clears its mock data from the overlay, and hands back
+// to real polling
 export const stopSimulation = () => {
   const wasRunning = simulator.isRunning()
   const tabId = getOverlayTab()
@@ -45,7 +46,8 @@ export const stopSimulation = () => {
 
   forgetFantasySnapshots()
   if (tabId) {
-    chrome.tabs.sendMessage(tabId, { type: "RESET_FANTASY" }).catch(() => {})
+    for (const type of ["RESET_BOXSCORE", "RESET_FANTASY"])
+      chrome.tabs.sendMessage(tabId, { type }).catch(() => {})
   }
   resumeRealFantasy()
 }
