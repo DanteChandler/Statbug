@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import Popup from "~popup"
@@ -85,9 +92,9 @@ describe("game list", () => {
         }
       }
     )
-    for (const text of ["LAL", "Live", "Upcoming", "Final"])
+    for (const text of ["Lakers", "Live", "Upcoming", "Final"])
       expect(screen.getByText(text)).toBeTruthy()
-    await click(screen.getByText("DEN"))
+    await click(screen.getByText("Nuggets"))
     expect(mock.store.selectedGameId).toBe("G2")
     expect(sent("CHANGE_GAME")).toEqual([{ type: "CHANGE_GAME", gameId: "G2" }])
   })
@@ -104,7 +111,7 @@ describe("game list", () => {
     vi.stubGlobal("fetch", fetchMock)
     await mount({}, { FETCH_SCHEDULE: { success: false, error: "x" } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(screen.getByText("LAL")).toBeTruthy()
+    expect(screen.getByText("Lakers")).toBeTruthy()
   })
 
   it("tries S3 when the CDN returns invalid JSON", async () => {
@@ -117,7 +124,7 @@ describe("game list", () => {
       )
     )
     await mount({}, { FETCH_SCHEDULE: { success: false, error: "x" } })
-    expect(screen.getByText("LAL")).toBeTruthy()
+    expect(screen.getByText("Lakers")).toBeTruthy()
   })
 
   it("shows an error when every source fails", async () => {
@@ -148,6 +155,24 @@ describe("spoilers and prompts", () => {
     expect(screen.getByText("Live")).toBeTruthy()
     for (const text of ["98", "101", "Q4 2:31"])
       expect(screen.queryByText(text)).toBeNull()
+  })
+
+  it.each([0, 30])(
+    "moves the selected game to the scoreboard (delay %i)",
+    async (delaySeconds) => {
+      await mount({ selectedGameId: "G1", delaySeconds }, replies)
+      const scoreboard = within(screen.getByRole("banner"))
+      expect(scoreboard.getByText("Celtics")).toBeTruthy()
+      expect(!!scoreboard.queryByText("98")).toBe(delaySeconds === 0)
+      expect(screen.getByText("No other games today.")).toBeTruthy()
+    }
+  )
+
+  it("asks for a game when the saved one isn't on today", async () => {
+    await mount({ selectedGameId: "OLD" }, replies)
+    expect(screen.getByText(/Pick a game to follow/)).toBeTruthy()
+    await click(screen.getByText("Celtics"))
+    expect(screen.queryByText(/Pick a game to follow/)).toBeNull()
   })
 
   it("asks for an ESPN team only when the sidebar needs one", async () => {
@@ -306,12 +331,12 @@ describe("schedule calendar", () => {
     )
     await openTab("Schedule")
     expect(screen.getByRole("heading", { name: /^Monday/ })).toBeTruthy()
-    expect(screen.getByText("CHI")).toBeTruthy()
+    expect(screen.getByText("Bulls")).toBeTruthy()
     // 12h or 24h, depending on the machine
     expect(screen.getByText(/^(7|19):30/)).toBeTruthy()
     await click(screen.getByRole("button", { name: /^29/ }))
-    expect(screen.queryByText("CHI")).toBeNull()
-    for (const team of ["DEN", "PHX", "MIA", "ORL"])
+    expect(screen.queryByText("Bulls")).toBeNull()
+    for (const team of ["Nuggets", "Suns", "Heat", "Magic"])
       expect(screen.getByText(team)).toBeTruthy()
     await click(screen.getByRole("button", { name: /^30/ }))
     expect(screen.getByText("No games this day.")).toBeTruthy()

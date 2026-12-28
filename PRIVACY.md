@@ -36,7 +36,7 @@ ESPN handles these requests under its own privacy policy. If you do not set up t
 
 ## NBA Data
 
-Statbug fetches public NBA data, including scoreboards, box scores, play-by-play, schedules and player headshots, from:
+Statbug fetches public NBA data, including scoreboards, box scores, play-by-play, schedules, player headshots and team logos, from:
 
 - `cdn.nba.com`
 - `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com`

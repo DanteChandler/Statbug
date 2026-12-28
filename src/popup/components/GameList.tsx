@@ -1,7 +1,25 @@
-import { gameScores, gameStatusLabel } from "../game-status"
-import { TeamStrip } from "./TeamStrip"
+import { teamName } from "~nba/teams"
 
-// Today's games, to choose the one the top bar follows
+import { gameScores, gameStatusLabel } from "../game-status"
+import { TeamLogo } from "./TeamLogo"
+
+const TeamRow = ({
+  tricode,
+  score,
+  lost
+}: {
+  tricode: string
+  score?: number
+  lost: boolean
+}) => (
+  <span className={lost ? "team lost" : "team"}>
+    <TeamLogo tricode={tricode} size={24} />
+    <span>{teamName(tricode)}</span>
+    {score !== undefined && <span className="score">{score}</span>}
+  </span>
+)
+
+// Today's other games, to choose the one the top bar follows
 export const GameList = ({
   games,
   loading,
@@ -21,31 +39,33 @@ export const GameList = ({
   if (errorMsg) return <p className="error">{errorMsg}</p>
   if (games.length === 0)
     return <p className="muted">No games scheduled today.</p>
+
+  // The selected game is already on the scoreboard above
+  const others = games.filter((game) => game.gameId !== selectedGame)
+  if (others.length === 0) return <p className="muted">No other games today.</p>
   return (
     <div className="games">
-      {games.map((game) => {
+      {others.map((game) => {
         const scores = gameScores(game, hideLiveScores)
         const isFinal = game.gameStatus === 3
         return (
           <button
             key={game.gameId}
             className="game"
-            aria-pressed={selectedGame === game.gameId}
             onClick={() => onSelect(game.gameId)}>
-            <TeamStrip
-              tricode={game.awayTeam.teamTricode}
-              score={scores?.away}
-              lost={isFinal && !!scores && scores.away < scores.home}
-            />
-            <TeamStrip
-              tricode={game.homeTeam.teamTricode}
-              score={scores?.home}
-              lost={isFinal && !!scores && scores.home < scores.away}
-            />
-            <span
-              className={
-                game.gameStatus === 2 ? "game-status live" : "game-status"
-              }>
+            <span>
+              <TeamRow
+                tricode={game.awayTeam.teamTricode}
+                score={scores?.away}
+                lost={isFinal && !!scores && scores.away < scores.home}
+              />
+              <TeamRow
+                tricode={game.homeTeam.teamTricode}
+                score={scores?.home}
+                lost={isFinal && !!scores && scores.home < scores.away}
+              />
+            </span>
+            <span className={game.gameStatus === 2 ? "status live" : "status"}>
               {gameStatusLabel(game, hideLiveScores)}
             </span>
           </button>

@@ -1,9 +1,10 @@
 import { useState } from "react"
 
+import { teamName } from "~nba/teams"
 import type { LeagueSchedule } from "~shared/types"
 
 import { startTimeLabel } from "../game-status"
-import { TeamStrip } from "./TeamStrip"
+import { TeamLogo } from "./TeamLogo"
 
 const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
@@ -105,17 +106,18 @@ export const ScheduleCalendar = ({
             {chosenGames.length === 0 ? (
               <p className="muted">No games this day.</p>
             ) : (
-              <div className="games">
-                {chosenGames.map((game) => (
-                  <div key={`${game.away}-${game.home}`} className="game">
-                    <TeamStrip tricode={game.away} />
-                    <TeamStrip tricode={game.home} />
-                    <span className="game-status">
-                      {startTimeLabel(game.startsAt)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              chosenGames.map((game) => (
+                <div key={`${game.away}-${game.home}`} className="scheduled">
+                  <TeamLogo tricode={game.away} size={20} />
+                  <span>{teamName(game.away)}</span>
+                  <span className="muted">at</span>
+                  <TeamLogo tricode={game.home} size={20} />
+                  <span>{teamName(game.home)}</span>
+                  <span className="status">
+                    {startTimeLabel(game.startsAt)}
+                  </span>
+                </div>
+              ))
             )}
           </section>
         </>

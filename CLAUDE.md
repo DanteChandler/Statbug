@@ -81,6 +81,7 @@ src/
 ├── nba/
 │   ├── api.ts             # URLs, CDN -> S3 fallback fetch
 │   ├── boxscore.ts        # builds the UPDATE_BOXSCORE message
+│   ├── teams.ts           # team names and logo URLs by tricode
 │   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
 ├── simulator/             # index.ts (timer), script.ts (steps, mock data)
@@ -121,7 +122,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 ### Style
 
-Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. The overlays use inline styles; the popup uses `src/popup/style.css`. In the popup, only team colors and red (live, errors) add color.
+Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. The overlays use inline styles; the popup uses `src/popup/style.css`. In the popup, team colors belong to the scoreboard at the top and red to live games and errors; the rest is neutral.
 
 ## Simulator
 
