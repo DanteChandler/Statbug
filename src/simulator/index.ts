@@ -1,5 +1,5 @@
 // Offline NBA Game Simulator (LAL vs. BOS) for Developer Testing
-// Plays the script in simulator-script.ts on a timer.
+// Plays the script in script.ts on a timer.
 
 import type { FantasySnapshot } from "~shared/types"
 

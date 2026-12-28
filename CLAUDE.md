@@ -1,6 +1,6 @@
 # Statbug
 
-Chrome MV3 extension (Plasmo 0.90 + React 18 + TypeScript) that overlays live NBA stats on a web page the user picks, with an optional ESPN Fantasy sidebar. There is no backend. All source files sit in the repo root.
+Chrome MV3 extension (Plasmo 0.90 + React 18 + TypeScript) that overlays live NBA stats on a web page the user picks, with an optional ESPN Fantasy sidebar. There is no backend. Source is in `src/`, grouped by feature.
 
 ## Git rules
 
@@ -24,9 +24,9 @@ npm run package    # zip the production build -> build/chrome-mv3-prod.zip
 npm run typecheck  # type check without touching tsconfig.tsbuildinfo
 npm test           # all tests once
 npm run test:watch # rerun tests on change
-npx vitest run tests/matcher.test.ts     # one test file
+npx vitest run tests/fantasy/matcher.test.ts   # one test file
 
-npx prettier --check "*.ts" "*.tsx"      # format check
+npx prettier --check "{src,tests}/**/*.{ts,tsx}"   # format check
 ```
 
 To load it: `chrome://extensions` > Developer mode > Load unpacked > select the build folder. After reloading the extension, refresh any tab that was already open so it gets the new content script.
@@ -35,7 +35,7 @@ There is no linter. CI (`.github/workflows/ci.yml`) runs the type check, tests a
 
 ## Testing
 
-Tests use Vitest and live in `tests/`, named after the module they cover. Shared mocks and sample data are in `tests/helpers/`.
+Tests use Vitest and live in `tests/`, which mirrors `src/`. Shared mocks and sample data are in `tests/helpers/`.
 
 - Run the type check and tests before every commit, and the build too when changing entry files, dependencies or the manifest.
 - New logic needs tests, including edge cases. Put it in a module without `chrome.*` or React where possible, and test it directly.
@@ -49,24 +49,47 @@ Tests use Vitest and live in `tests/`, named after the module they cover. Shared
 
 ## Architecture
 
-| File | Role |
-| --- | --- |
-| `background.ts` | Service worker: all polling, TV-delay buffers, tab targeting, message handling, simulator control |
-| `content.tsx` | Content script: root container, `StatbugBar` (top bar), worker keepalive |
-| `FantasySidebar.tsx` | Right-hand fantasy sidebar, mounted as a sibling of `StatbugBar` |
-| `stat-events.ts` | Which animations a new boxscore triggers, and what the 4th stat slot shows |
-| `overlay-layout.ts`, `overlay-clock.ts` | Top bar sizing and clock helpers |
-| `popup.tsx` | Popup: display mode, 4th stat, ESPN URL, TV delay, game list, calendar, simulator controls |
-| `nba-api.ts` | NBA.com URLs and the CDN -> S3 fallback fetch |
-| `boxscore.ts` | Builds the `UPDATE_BOXSCORE` message from NBA data |
-| `schedule.ts` | League schedule -> game counts by date |
-| `espn.ts` | ESPN roster fetch and parsing, ESPN team ID -> NBA tricode map |
-| `matcher.ts` | Name normalization, matching the ESPN roster to NBA games and boxscores |
-| `fantasy.ts` | FPTS formula, sidebar sort order, name abbreviation |
-| `delay.ts` | `pickDelayed`, the snapshot selection shared by both feeds |
-| `format.ts` | Minutes and clock formatting |
-| `settings.ts`, `types.ts` | Setting defaults, normalizers, ESPN URL parser; shared types |
-| `simulator.ts`, `simulator-script.ts` | Offline game simulator: timer, and the scripted steps and mock data |
+```text
+src/
+├── content.tsx            # entry: Plasmo config, root container
+├── background/            # service worker
+│   ├── index.ts           # entry: startup, listeners, 5s poll and 1s broadcast timers
+│   ├── message-router.ts  # messages from the popup and overlay
+│   ├── main-feed.ts       # selected game: poll, buffer, broadcast
+│   ├── fantasy-feed.ts    # ESPN roster sync: poll, buffer, broadcast
+│   ├── live-boxscore.ts   # boxscore fetch shared by both feeds
+│   ├── simulation.ts      # start, stop, handoff to and from real data
+│   ├── overlay-tab.ts     # the one tab that receives data
+│   ├── tv-delay.ts        # current delay
+│   ├── request-headers.ts # declarativeNetRequest rule
+│   └── keepalive.ts       # port and alarm
+├── popup/                 # index.tsx (entry, state), schedule.ts, components/
+├── overlay/               # top bar
+│   ├── StatbugOverlay.tsx # bar + sidebar
+│   ├── StatbugBar.tsx     # layout and expand/collapse state
+│   ├── useBoxscoreFeed.ts # incoming data, settings, flash timers
+│   ├── useKeepalive.ts    # holds the port open
+│   ├── stat-events.ts     # which stats changed, what the 4th slot shows
+│   ├── player-card.ts     # props and dropdown rows shared by both cards
+│   ├── layout.ts, clock.ts, animations.ts, team-colors.ts
+│   └── components/        # PlayerCard, CompactPlayerCard, PlayByPlayStrip, ...
+├── fantasy/               # FantasySidebar, FantasyPlayerCard, and:
+│   ├── espn.ts            # roster fetch and parsing, team ID -> tricode map
+│   ├── matcher.ts         # ESPN roster -> NBA games and boxscores
+│   └── scoring.ts         # FPTS formula, sort order, name helpers
+├── nba/
+│   ├── api.ts             # URLs, CDN -> S3 fallback fetch
+│   ├── boxscore.ts        # builds the UPDATE_BOXSCORE message
+│   ├── schedule.ts        # league schedule -> game counts by date
+│   └── format.ts          # minutes and clocks
+├── simulator/             # index.ts (timer), script.ts (steps, mock data)
+└── shared/                # delay.ts (pickDelayed), settings.ts, types.ts
+```
+
+- Import with `./` inside a folder and `~folder/file` across folders (`~` is `src/`). The alias is set in both `tsconfig.json` and `vitest.config.ts`.
+- Plasmo finds entry files by path. The content script must be `src/content.tsx`; `src/content/index.tsx` is not picked up.
+- Don't create `src/contents/`, `src/tabs/`, `src/sandboxes/` or `src/background/messages/`. Plasmo treats files there as entry points.
+- Service worker state lives in the module that owns it and is changed through its exported functions.
 
 ### Data flow
 
@@ -91,7 +114,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
-- **Duplicated code:** `popup.tsx` has its own direct-fetch fallback that mirrors `nba-api.ts`. Change both together.
+- **Duplicated code:** `popup/schedule.ts` has a direct-fetch fallback that mirrors `nba/api.ts`. Change both together.
 
 ### Style
 
@@ -129,7 +152,7 @@ What it does not cover:
 - NBA and ESPN fetching, roster parsing and matching, and the TV delay. While it runs, real polling is paused and mock data is sent directly to the tab.
 - Turnover flashes and a 5th foul in the top bar, team bonus, substitutions, and pre-game or final states of the main game.
 
-To add a scenario, edit `simulator-script.ts`: `applySimStep` and `getClockAndPlay` for the main game, or `OTHER_LIVE_STEPS` and `buildSimFantasySnapshot` for the sidebar. If you change the number of steps, update `SIM_STEP_COUNT`.
+To add a scenario, edit `src/simulator/script.ts`: `applySimStep` and `getClockAndPlay` for the main game, or `OTHER_LIVE_STEPS` and `buildSimFantasySnapshot` for the sidebar. If you change the number of steps, update `SIM_STEP_COUNT`.
 
 ## Other docs
 

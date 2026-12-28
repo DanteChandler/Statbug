@@ -118,10 +118,16 @@ To move Statbug to a different tab, open the popup from that tab and choose Stat
 
 ```text
 nba-scorebug/
-├── background.ts      # Service worker: data fetching, tab targeting, delay buffer
-├── content.tsx        # Statbug overlay UI injected into web pages
-├── popup.tsx          # Extension popup: game selector, mode toggle, schedule calendar
-├── simulator.ts       # Offline live game simulation engine (developer testing)
+├── src/
+│   ├── background/    # Service worker: data fetching, tab targeting, delay buffer
+│   ├── content.tsx    # Content script entry
+│   ├── overlay/       # Statbug bar injected into web pages
+│   ├── fantasy/       # ESPN fantasy sidebar, roster sync and scoring
+│   ├── popup/         # Extension popup: game selector, settings, schedule calendar
+│   ├── nba/           # NBA data fetching and parsing
+│   ├── simulator/     # Offline live game simulation engine (developer testing)
+│   └── shared/        # Settings, types and TV delay
+├── tests/             # Vitest tests, mirroring src/
 ├── assets/            # Extension icons
 ├── package.json
 └── tsconfig.json
