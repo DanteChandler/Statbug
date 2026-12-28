@@ -81,7 +81,7 @@ src/
 ├── nba/
 │   ├── api.ts             # URLs, CDN -> S3 fallback fetch
 │   ├── boxscore.ts        # builds the UPDATE_BOXSCORE message
-│   ├── schedule.ts        # league schedule -> game counts by date
+│   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
 ├── simulator/             # index.ts (timer), script.ts (steps, mock data)
 └── shared/                # delay.ts (pickDelayed), settings.ts, types.ts

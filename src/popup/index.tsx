@@ -7,7 +7,12 @@ import {
   parseEspnLeagueUrl,
   setSetting
 } from "~shared/settings"
-import type { DisplayMode, EspnConfig, FourthStatMode } from "~shared/types"
+import type {
+  DisplayMode,
+  EspnConfig,
+  FourthStatMode,
+  LeagueSchedule
+} from "~shared/types"
 
 import { DisplayModePicker } from "./components/DisplayModePicker"
 import { FantasySettings } from "./components/FantasySettings"
@@ -40,7 +45,7 @@ export default function GameSelectorPopup() {
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
   const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
   const [espnConfig, setEspnConfig] = useState<EspnConfig | null>(null)
-  const [gameCounts, setGameCounts] = useState<Record<string, number>>({})
+  const [leagueSchedule, setLeagueSchedule] = useState<LeagueSchedule>({})
   const [calendarLoading, setCalendarLoading] = useState(true)
   const [calendarFailed, setCalendarFailed] = useState(false)
   const [isDevUnlocked, setIsDevUnlocked] = useState(false)
@@ -100,15 +105,15 @@ export default function GameSelectorPopup() {
       const CACHE_TTL_MS = 24 * 60 * 60 * 1000
       if (chrome?.storage?.local) {
         chrome.storage.local.get(
-          ["leagueScheduleCounts", "leagueScheduleFetchedAt"],
+          ["leagueSchedule", "leagueScheduleFetchedAt"],
           (result) => {
             const hasValidCache =
-              Object.keys(result.leagueScheduleCounts ?? {}).length > 0 &&
+              Object.keys(result.leagueSchedule ?? {}).length > 0 &&
               result.leagueScheduleFetchedAt &&
               Date.now() - result.leagueScheduleFetchedAt < CACHE_TTL_MS
 
             if (hasValidCache) {
-              setGameCounts(result.leagueScheduleCounts)
+              setLeagueSchedule(result.leagueSchedule)
               setCalendarLoading(false)
               return
             }
@@ -118,8 +123,8 @@ export default function GameSelectorPopup() {
               (response) => {
                 if (chrome.runtime.lastError || !response?.success) {
                   fetchLeagueScheduleJsonDirectly()
-                    .then((counts) => {
-                      setGameCounts(counts)
+                    .then((schedule) => {
+                      setLeagueSchedule(schedule)
                       setCalendarLoading(false)
                     })
                     .catch((err) => {
@@ -128,7 +133,7 @@ export default function GameSelectorPopup() {
                       setCalendarLoading(false)
                     })
                 } else {
-                  setGameCounts(response.counts)
+                  setLeagueSchedule(response.schedule)
                   setCalendarLoading(false)
                 }
               }
@@ -137,8 +142,8 @@ export default function GameSelectorPopup() {
         )
       } else {
         fetchLeagueScheduleJsonDirectly()
-          .then((counts) => {
-            setGameCounts(counts)
+          .then((schedule) => {
+            setLeagueSchedule(schedule)
             setCalendarLoading(false)
           })
           .catch((err) => {
@@ -363,7 +368,7 @@ export default function GameSelectorPopup() {
         )}
         {tab === "schedule" && (
           <ScheduleCalendar
-            gameCounts={gameCounts}
+            schedule={leagueSchedule}
             loading={calendarLoading}
             failed={calendarFailed}
           />

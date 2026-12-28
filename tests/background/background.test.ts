@@ -342,7 +342,7 @@ describe("schedule messages", () => {
     })
     expect(await send({ type: "FETCH_LEAGUE_SCHEDULE" })).toEqual({
       success: true,
-      counts: { "2026-12-28": 1 }
+      schedule: { "2026-12-28": [{ away: "TBD", home: "TBD", startsAt: "" }] }
     })
   })
 
@@ -360,12 +360,13 @@ describe("schedule messages", () => {
         }
       }
     })
-    const counts = { "2027-01-05": 2, "2026-12-28": 0 }
+    const tbd = { away: "TBD", home: "TBD", startsAt: "" }
+    const schedule = { "2027-01-05": [tbd, tbd], "2026-12-28": [] }
     expect(await send({ type: "FETCH_LEAGUE_SCHEDULE" })).toEqual({
       success: true,
-      counts
+      schedule
     })
-    expect(store.leagueScheduleCounts).toEqual(counts)
+    expect(store.leagueSchedule).toEqual(schedule)
     expect(store.leagueScheduleFetchedAt).toBe(Date.now())
   })
 })

@@ -12,6 +12,12 @@ let mock: ReturnType<typeof createChromeMock>
 const TEAM_URL =
   "https://fantasy.espn.com/basketball/team?leagueId=123&teamId=4&seasonId=2027"
 
+const scheduled = (away: string, home: string) => ({
+  away,
+  home,
+  startsAt: "2026-12-29T00:30:00Z"
+})
+
 const mount = async (
   stored: Record<string, any> = {},
   replies: Record<string, any> = {}
@@ -21,7 +27,10 @@ const mount = async (
     FETCH_SCHEDULE: { success: true, data: scoreboard() },
     FETCH_LEAGUE_SCHEDULE: {
       success: true,
-      counts: { "2026-12-28": 1, "2027-01-02": 7 }
+      schedule: {
+        "2026-12-28": [scheduled("CHI", "ATL")],
+        "2027-01-02": Array(7).fill(scheduled("DEN", "PHX"))
+      }
     },
     GET_SIMULATION_STATUS: { running: false },
     ...replies
@@ -282,9 +291,35 @@ describe("schedule calendar", () => {
     expect(screen.getByText(/Couldn't load the schedule/)).toBeTruthy()
   })
 
+  it("lists today's games, then those of the day clicked", async () => {
+    await mount(
+      {},
+      {
+        FETCH_LEAGUE_SCHEDULE: {
+          success: true,
+          schedule: {
+            "2026-12-28": [scheduled("CHI", "ATL")],
+            "2026-12-29": [scheduled("DEN", "PHX"), scheduled("MIA", "ORL")]
+          }
+        }
+      }
+    )
+    await openTab("Schedule")
+    expect(screen.getByRole("heading", { name: /^Monday/ })).toBeTruthy()
+    expect(screen.getByText("CHI")).toBeTruthy()
+    // 12h or 24h, depending on the machine
+    expect(screen.getByText(/^(7|19):30/)).toBeTruthy()
+    await click(screen.getByRole("button", { name: /^29/ }))
+    expect(screen.queryByText("CHI")).toBeNull()
+    for (const team of ["DEN", "PHX", "MIA", "ORL"])
+      expect(screen.getByText(team)).toBeTruthy()
+    await click(screen.getByRole("button", { name: /^30/ }))
+    expect(screen.getByText("No games this day.")).toBeTruthy()
+  })
+
   it("ignores an empty cache", async () => {
     await mount({
-      leagueScheduleCounts: {},
+      leagueSchedule: {},
       leagueScheduleFetchedAt: Date.now()
     })
     expect(sent("FETCH_LEAGUE_SCHEDULE")).toHaveLength(1)
@@ -307,7 +342,7 @@ describe("schedule calendar", () => {
     [25, 1]
   ])("a cache %d hours old causes %d fetches", async (hours, fetches) => {
     await mount({
-      leagueScheduleCounts: { "2026-12-28": 3 },
+      leagueSchedule: { "2026-12-28": [scheduled("CHI", "ATL")] },
       leagueScheduleFetchedAt: Date.now() - hours * 3600 * 1000
     })
     expect(sent("FETCH_LEAGUE_SCHEDULE")).toHaveLength(fetches)

@@ -1,3 +1,11 @@
+// Start time in the viewer's timezone
+export const startTimeLabel = (iso?: string): string => {
+  const start = new Date(iso || NaN)
+  return Number.isNaN(start.getTime())
+    ? "Upcoming"
+    : start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+}
+
 // What a game's strip in the popup says
 export const gameStatusLabel = (game: any, hideLive: boolean): string => {
   if (game.gameStatus === 2) {
@@ -5,10 +13,7 @@ export const gameStatusLabel = (game: any, hideLive: boolean): string => {
     return hideLive || !text ? "Live" : text
   }
   if (game.gameStatus === 3) return game.gameStatusText?.trim() || "Final"
-  const start = new Date(game.gameTimeUTC ?? NaN)
-  return Number.isNaN(start.getTime())
-    ? "Upcoming"
-    : start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+  return startTimeLabel(game.gameTimeUTC)
 }
 
 // Scores are left out before tip-off, and while live if `hideLive` is set:

@@ -1,7 +1,8 @@
 // Direct NBA.com fetches, for when the service worker doesn't answer. Mirrors
 // ~nba/api.
 
-import { parseLeagueScheduleCounts } from "~nba/schedule"
+import { parseLeagueSchedule } from "~nba/schedule"
+import type { LeagueSchedule } from "~shared/types"
 
 const SCOREBOARD_URL =
   "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
@@ -39,28 +40,27 @@ const LEAGUE_SCHEDULE_URLS = [
   "https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/staticData/scheduleLeagueV2_1.json"
 ]
 
-export const fetchLeagueScheduleJsonDirectly = async (): Promise<
-  Record<string, number>
-> => {
-  for (const url of LEAGUE_SCHEDULE_URLS) {
-    try {
-      const res = await fetch(url, {
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      const counts = parseLeagueScheduleCounts(data)
-      if (chrome?.storage?.local) {
-        chrome.storage.local.set({
-          leagueScheduleCounts: counts,
-          leagueScheduleFetchedAt: Date.now()
+export const fetchLeagueScheduleJsonDirectly =
+  async (): Promise<LeagueSchedule> => {
+    for (const url of LEAGUE_SCHEDULE_URLS) {
+      try {
+        const res = await fetch(url, {
+          cache: "no-store",
+          headers: { Accept: "application/json" }
         })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = await res.json()
+        const schedule = parseLeagueSchedule(data)
+        if (chrome?.storage?.local) {
+          chrome.storage.local.set({
+            leagueSchedule: schedule,
+            leagueScheduleFetchedAt: Date.now()
+          })
+        }
+        return schedule
+      } catch (err) {
+        console.warn(`Direct schedule fetch failed for ${url}:`, err)
       }
-      return counts
-    } catch (err) {
-      console.warn(`Direct schedule fetch failed for ${url}:`, err)
     }
+    throw new Error("NBA league schedule could not be loaded directly.")
   }
-  throw new Error("NBA league schedule could not be loaded directly.")
-}

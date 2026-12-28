@@ -1,25 +1,5 @@
-import { NBA_COLORS } from "~overlay/team-colors"
-
 import { gameScores, gameStatusLabel } from "../game-status"
-
-const Team = ({
-  team,
-  score,
-  lost
-}: {
-  team: any
-  score?: number
-  lost: boolean
-}) => (
-  <span
-    className="team"
-    style={{ backgroundColor: NBA_COLORS[team.teamTricode] ?? "#364057" }}>
-    <span>{team.teamTricode}</span>
-    {score !== undefined && (
-      <span className={lost ? "score lost" : "score"}>{score}</span>
-    )}
-  </span>
-)
+import { TeamStrip } from "./TeamStrip"
 
 // Today's games, to choose the one the top bar follows
 export const GameList = ({
@@ -52,13 +32,13 @@ export const GameList = ({
             className="game"
             aria-pressed={selectedGame === game.gameId}
             onClick={() => onSelect(game.gameId)}>
-            <Team
-              team={game.awayTeam}
+            <TeamStrip
+              tricode={game.awayTeam.teamTricode}
               score={scores?.away}
               lost={isFinal && !!scores && scores.away < scores.home}
             />
-            <Team
-              team={game.homeTeam}
+            <TeamStrip
+              tricode={game.homeTeam.teamTricode}
               score={scores?.home}
               lost={isFinal && !!scores && scores.home < scores.away}
             />
