@@ -50,7 +50,7 @@ describe("simulator in the overlay", () => {
     const { send } = await connect({ displayMode: "both" })
     await send({ type: "START_SIMULATION", tabId: 1 })
     expect(bar()!.textContent).toContain("K. Porzingis")
-    expect(screen.getByTitle("Nikola Jokić")).toBeTruthy()
+    expect(screen.getByTitle("Nikola Jokić, DEN")).toBeTruthy()
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(3500)))
     expect(bar()!.textContent).toContain("31P") // LeBron's three

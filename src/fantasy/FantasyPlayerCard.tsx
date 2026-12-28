@@ -1,3 +1,4 @@
+import { TeamLogo } from "~shared/TeamLogo"
 import type { FantasyPlayer } from "~shared/types"
 
 import { abbreviateName, isClutchTime } from "./scoring"
@@ -6,9 +7,9 @@ const pillStyle = (status: FantasyPlayer["status"], statusText: string) => {
   if (status === "live") {
     const clutch = isClutchTime(statusText)
     return {
-      color: clutch ? "#ff4757" : "#00ff00",
-      background: clutch ? "rgba(255,71,87,0.15)" : "rgba(0,255,0,0.12)",
-      border: `1px solid ${clutch ? "#ff4757" : "#00ff00"}`
+      color: clutch ? "#fff" : "#15181e",
+      background: clutch ? "#d92f3f" : "#fff",
+      border: "1px solid transparent"
     }
   }
   if (status === "final")
@@ -34,7 +35,7 @@ export const FantasyPlayerCard = ({
   const fouls = p.stats.fouls
   const accent =
     p.status === "live"
-      ? "#00ff00"
+      ? "#fff"
       : p.status === "pre"
         ? "rgba(255,255,255,0.2)"
         : "rgba(255,255,255,0.08)"
@@ -43,8 +44,8 @@ export const FantasyPlayerCard = ({
     <div
       title={
         p.matched || p.status === "pre"
-          ? p.name
-          : `${p.name} (not found in boxscore)`
+          ? `${p.name}, ${p.tricode}`
+          : `${p.name}, ${p.tricode} (not found in boxscore)`
       }
       style={{
         padding: "6px 7px 6px 6px",
@@ -52,7 +53,7 @@ export const FantasyPlayerCard = ({
         borderBottom: "1px solid rgba(255,255,255,0.07)",
         opacity: p.status === "final" ? 0.7 : 1
       }}>
-      {/* Top row: name + tricode, status pill */}
+      {/* Top row: name, status pill */}
       <div
         style={{
           display: "flex",
@@ -64,28 +65,20 @@ export const FantasyPlayerCard = ({
           style={{
             flex: 1,
             minWidth: 0,
-            fontSize: "10px",
-            fontWeight: 900,
+            fontSize: "13px",
+            fontWeight: 700,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
             textShadow: "0 1px 3px rgba(0,0,0,0.9)"
           }}>
-          {abbreviateName(p.name)}{" "}
-          <span
-            style={{
-              fontSize: "8px",
-              color: "rgba(255,255,255,0.5)",
-              fontWeight: 700
-            }}>
-            {p.tricode}
-          </span>
+          {abbreviateName(p.name)}
         </span>
         <span
           style={{
             flexShrink: 0,
-            fontSize: "8px",
-            fontWeight: 800,
+            fontSize: "10px",
+            fontWeight: 700,
             borderRadius: "3px",
             padding: "1px 4px",
             lineHeight: 1.2,
@@ -96,7 +89,7 @@ export const FantasyPlayerCard = ({
         </span>
       </div>
 
-      {/* Main row: FPTS */}
+      {/* Main row: FPTS, team logo */}
       <div
         style={{
           display: "flex",
@@ -106,20 +99,23 @@ export const FantasyPlayerCard = ({
         }}>
         <span
           style={{
-            fontSize: "22px",
-            fontWeight: 900,
-            lineHeight: 1.1,
+            fontSize: "26px",
+            fontWeight: 700,
+            lineHeight: 1,
             textShadow: "0 1px 4px rgba(0,0,0,0.9)"
           }}>
           {p.fpts}
         </span>
         <span
           style={{
-            fontSize: "8px",
-            fontWeight: 800,
+            fontSize: "10px",
+            fontWeight: 600,
             color: "rgba(255,255,255,0.45)"
           }}>
           FPTS
+        </span>
+        <span style={{ marginLeft: "auto", alignSelf: "center" }}>
+          <TeamLogo tricode={p.tricode} size={22} />
         </span>
       </div>
 
@@ -131,8 +127,8 @@ export const FantasyPlayerCard = ({
           justifyContent: "space-between",
           gap: "4px",
           marginTop: "1px",
-          fontSize: "9px",
-          fontWeight: 700,
+          fontSize: "12px",
+          fontWeight: 600,
           color: "rgba(255,255,255,0.75)"
         }}>
         <span>
@@ -141,8 +137,8 @@ export const FantasyPlayerCard = ({
         {fouls >= 4 && (
           <span
             style={{
-              fontSize: "8px",
-              fontWeight: 900,
+              fontSize: "11px",
+              fontWeight: 700,
               color: fouls >= 5 ? "#ff4757" : "#ffdd00"
             }}>
             PF {fouls}

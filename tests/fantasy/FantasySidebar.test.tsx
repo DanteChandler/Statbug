@@ -35,9 +35,10 @@ const update = (
     ...extra
   })
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+// Card titles read "Name, TEAM"
 const names = () =>
   [...document.querySelectorAll("div[title]")].map((el) =>
-    el.getAttribute("title")
+    el.getAttribute("title")!.replace(/, [A-Z]{3}/, "")
   )
 const messages = (type: string) =>
   mock.chrome.runtime.sendMessage.mock.calls
@@ -74,8 +75,11 @@ describe("player cards", () => {
         stats: { pts: 20, reb: 8, ast: 7, fouls: 3 }
       }
     ])
-    const text = document.querySelector("div[title]")!.textContent
-    expect(text).toContain("L. James LAL")
+    const card = document.querySelector("div[title]")!
+    const text = card.textContent
+    expect(card.getAttribute("title")).toBe("LeBron James, LAL")
+    expect(card.querySelector("img")!.src).toContain("/1610612747/")
+    expect(text).toContain("L. James")
     expect(text).toContain("41FPTS")
     expect(text).toContain("20 / 8 / 7")
     expect(text).not.toContain("PF")

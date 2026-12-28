@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
+import { SCOREBOARD_FONT } from "~shared/theme"
+
 import { OVERLAY_KEYFRAMES } from "./animations"
 import { CompactPlayerCard } from "./components/CompactPlayerCard"
 import { PlayByPlayStrip } from "./components/PlayByPlayStrip"
@@ -104,7 +106,8 @@ export const StatbugBar = () => {
         left: 0,
         right: 0,
         color: "white",
-        fontFamily: "'Arial Black', Arial, sans-serif",
+        fontFamily: SCOREBOARD_FONT,
+        fontStretch: "87.5%",
         display: "flex",
         flexDirection: "column",
         zIndex: 2147483647,

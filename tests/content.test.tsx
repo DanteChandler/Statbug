@@ -64,7 +64,7 @@ describe("visibility", () => {
     await mount({ displayMode })
     receive(boxscoreMessage())
     expect(bar() !== null).toBe(hasBar)
-    expect(screen.queryByText("FANTASY") !== null).toBe(hasSidebar)
+    expect(screen.queryByText("Fantasy") !== null).toBe(hasSidebar)
   })
 
   it("follows mode changes from the worker", async () => {
@@ -74,7 +74,7 @@ describe("visibility", () => {
     expect(bar()).toBeNull()
     receive({ type: "SET_DISPLAY_MODE", mode: "both" })
     expect(bar()).not.toBeNull()
-    expect(screen.getByText("FANTASY")).toBeTruthy()
+    expect(screen.getByText("Fantasy")).toBeTruthy()
   })
 
   it("repairs an invalid stored mode", async () => {

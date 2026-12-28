@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react"
 import { normalizeDisplayMode, normalizeFourthStatMode } from "~shared/settings"
 import type { DisplayMode, FourthStatMode } from "~shared/types"
 
-import { clockToSeconds, secondsToDisplay } from "./clock"
 import { detectStatChanges } from "./stat-events"
 import type { SlotStat } from "./stat-events"
 
@@ -27,8 +26,6 @@ export const useBoxscoreFeed = () => {
   // Scoring animation — which player and team just scored
   const [scoringPlayerId, setScoringPlayerId] = useState<string | null>(null)
   const [, setScoringTricode] = useState<string | null>(null)
-  // Local game clock; nothing renders it yet
-  const [, setDisplayClock] = useState<string>("")
 
   // Stat event animation — tracks the most recent non-scoring stat event per player
   // Key is playerId, value is the active event
@@ -41,12 +38,6 @@ export const useBoxscoreFeed = () => {
   const [astFlashId, setAstFlashId] = useState<string | null>(null)
 
   const prevDataRef = useRef<any>(null)
-  const clockAnchorRef = useRef<{
-    seconds: number
-    receivedAt: number
-    running: boolean
-    lastClockStr: string
-  } | null>(null)
   // Timers for stat events so we can reset them on repeat events
   const statEventTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map()
@@ -82,7 +73,6 @@ export const useBoxscoreFeed = () => {
     setRebFlashId(null)
     setAstFlashId(null)
     prevDataRef.current = null
-    clockAnchorRef.current = null
     setData(null)
   }
 
@@ -156,8 +146,7 @@ export const useBoxscoreFeed = () => {
       if (msg.type !== "UPDATE_BOXSCORE") return
 
       // The background re-sends the current snapshot every second; only the
-      // first copy is new data. Re-processing duplicates would re-anchor the
-      // local game clock as "stopped" and freeze it between polls.
+      // first copy is new data
       if (msg.fetchedAt && prevDataRef.current?.fetchedAt === msg.fetchedAt)
         return
 
@@ -199,37 +188,15 @@ export const useBoxscoreFeed = () => {
         }
       }
 
-      const isGameLive = msg.gameStatus === 2
-      const clockIsZero = msg.clock === "PT00M00.00S" || !msg.clock
-      const clockChanged =
-        !clockAnchorRef.current ||
-        msg.clock !== clockAnchorRef.current.lastClockStr
-      clockAnchorRef.current = {
-        seconds: clockToSeconds(msg.clock),
-        receivedAt: Date.now(),
-        running: isGameLive && !clockIsZero && clockChanged,
-        lastClockStr: msg.clock
-      }
-
       prevDataRef.current = msg
       setData(msg)
     }
 
     chrome.runtime.onMessage.addListener(handleMessage)
 
-    const ticker = setInterval(() => {
-      const anchor = clockAnchorRef.current
-      if (!anchor || !anchor.running) return
-      const elapsed = (Date.now() - anchor.receivedAt) / 1000
-      const current = Math.max(0, anchor.seconds - elapsed)
-      setDisplayClock(secondsToDisplay(current))
-      if (current <= 0) clockAnchorRef.current = { ...anchor, running: false }
-    }, 100)
-
     return () => {
       chrome.runtime.onMessage.removeListener(handleMessage)
       chrome.storage.onChanged.removeListener(handleStorageChange)
-      clearInterval(ticker)
       clearFlashTimers()
     }
   }, [])

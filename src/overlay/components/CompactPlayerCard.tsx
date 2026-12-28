@@ -1,3 +1,5 @@
+import { BADGE_FONT } from "~shared/theme"
+
 import { getPlayerDetails } from "../player-card"
 import type { PlayerCardProps } from "../player-card"
 
@@ -46,8 +48,8 @@ export const CompactPlayerCard = ({
       {/* Name — truncated */}
       <span
         style={{
-          fontSize: compactPx(9),
-          fontWeight: 900,
+          fontSize: compactPx(11),
+          fontWeight: 700,
           color: isScorer ? "#ffdd00" : "white",
           whiteSpace: "nowrap",
           overflow: "hidden",
@@ -90,12 +92,14 @@ export const CompactPlayerCard = ({
               position: "absolute",
               bottom: compactPx(1),
               left: compactPx(1),
-              fontSize: compactPx(7),
-              fontWeight: 800,
+              fontFamily: BADGE_FONT,
+              fontStretch: "100%",
+              fontSize: compactPx(10),
+              fontWeight: 700,
               color: "white",
-              backgroundColor: "rgba(0,0,0,0.75)",
+              backgroundColor: "rgba(0,0,0,0.85)",
               borderRadius: "2px",
-              padding: `0 ${compactPx(2)}`,
+              padding: `${compactPx(1)} ${compactPx(2)}`,
               lineHeight: 1
             }}>
             #{p.number}
@@ -108,12 +112,14 @@ export const CompactPlayerCard = ({
               position: "absolute",
               bottom: compactPx(1),
               right: compactPx(1),
-              fontSize: compactPx(7),
-              fontWeight: 800,
+              fontFamily: BADGE_FONT,
+              fontStretch: "100%",
+              fontSize: compactPx(10),
+              fontWeight: 700,
               color: "white",
-              backgroundColor: "rgba(0,0,0,0.75)",
+              backgroundColor: "rgba(0,0,0,0.85)",
               borderRadius: "2px",
-              padding: `0 ${compactPx(2)}`,
+              padding: `${compactPx(1)} ${compactPx(2)}`,
               lineHeight: 1
             }}>
             {p.position}
@@ -135,8 +141,9 @@ export const CompactPlayerCard = ({
         }}>
         <span
           style={{
-            fontSize: compactPx(13),
-            fontWeight: 900,
+            fontSize: compactPx(16),
+            fontStretch: "100%",
+            fontWeight: 700,
             color: isScorer ? "#00ff00" : isRebFlash ? "white" : "white",
             lineHeight: 1,
             textShadow: "0 1px 3px rgba(0,0,0,0.9)",
@@ -146,16 +153,18 @@ export const CompactPlayerCard = ({
         </span>
         <span
           style={{
-            fontSize: compactPx(7),
-            color: "rgba(255,255,255,0.5)",
+            fontSize: compactPx(8),
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           P
         </span>
         <span
           style={{
-            fontSize: compactPx(11),
-            fontWeight: 800,
+            fontSize: compactPx(13),
+            fontStretch: "100%",
+            fontWeight: 700,
             color: isRebFlash ? "#b45cff" : "rgba(255,255,255,0.9)",
             lineHeight: 1,
             textShadow: "0 1px 3px rgba(0,0,0,0.9)",
@@ -165,8 +174,9 @@ export const CompactPlayerCard = ({
         </span>
         <span
           style={{
-            fontSize: compactPx(7),
-            color: "rgba(255,255,255,0.5)",
+            fontSize: compactPx(8),
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           R
@@ -187,8 +197,9 @@ export const CompactPlayerCard = ({
         }}>
         <span
           style={{
-            fontSize: compactPx(11),
-            fontWeight: 800,
+            fontSize: compactPx(13),
+            fontStretch: "100%",
+            fontWeight: 700,
             color: isAstFlash ? "#00ccff" : "rgba(255,255,255,0.9)",
             lineHeight: 1,
             textShadow: "0 1px 3px rgba(0,0,0,0.9)",
@@ -198,16 +209,18 @@ export const CompactPlayerCard = ({
         </span>
         <span
           style={{
-            fontSize: compactPx(7),
-            color: "rgba(255,255,255,0.5)",
+            fontSize: compactPx(8),
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           A
         </span>
         <span
           style={{
-            fontSize: compactPx(11),
-            fontWeight: 800,
+            fontSize: compactPx(13),
+            fontStretch: "100%",
+            fontWeight: 700,
             lineHeight: 1,
             color: fourthStat.color,
             textShadow: "0 1px 3px rgba(0,0,0,0.9)",
@@ -217,8 +230,9 @@ export const CompactPlayerCard = ({
         </span>
         <span
           style={{
-            fontSize: compactPx(7),
-            color: "rgba(255,255,255,0.5)",
+            fontSize: compactPx(8),
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           {shortLabel(fourthStat.label)}
@@ -252,7 +266,7 @@ export const CompactPlayerCard = ({
               }}>
               <span
                 style={{
-                  fontSize: compactPx(8),
+                  fontSize: compactPx(9),
                   color: "rgba(255,255,255,0.5)",
                   fontWeight: 700
                 }}>
@@ -260,8 +274,9 @@ export const CompactPlayerCard = ({
               </span>
               <span
                 style={{
-                  fontSize: compactPx(11),
-                  fontWeight: 800,
+                  fontSize: compactPx(13),
+                  fontStretch: "100%",
+                  fontWeight: 700,
                   color: "white"
                 }}>
                 {value ?? "-"}

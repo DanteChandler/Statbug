@@ -1,7 +1,7 @@
 import { teamName } from "~nba/teams"
+import { TeamLogo } from "~shared/TeamLogo"
 
 import { gameScores, gameStatusLabel } from "../game-status"
-import { TeamLogo } from "./TeamLogo"
 
 const TeamRow = ({
   tricode,
