@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { clockToSeconds, formatPlayClock } from "~overlay/clock"
+import {
+  clockToSeconds,
+  formatPlayClock,
+  secondsToDisplay
+} from "~overlay/clock"
 
 describe("formatPlayClock", () => {
   it.each([
@@ -23,5 +27,18 @@ describe("clockToSeconds", () => {
     ["5:30", 0]
   ])("%j -> %d", (clock, expected) => {
     expect(clockToSeconds(clock)).toBe(expected)
+  })
+})
+
+describe("secondsToDisplay", () => {
+  it.each([
+    [330.5, "5:30"],
+    [60, "1:00"],
+    [59.94, "59.9"],
+    [4.2, "4.2"],
+    [0, "0:00"],
+    [-1, "0:00"]
+  ])("%d -> %j", (seconds, expected) => {
+    expect(secondsToDisplay(seconds)).toBe(expected)
   })
 })
