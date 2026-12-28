@@ -52,6 +52,20 @@ export const useBoxscoreFeed = () => {
     new Map()
   )
 
+  // One timer per flash type, so a new flash replaces the previous one's timer
+  const flashTimers = useRef<
+    Partial<Record<"score" | "reb" | "ast", ReturnType<typeof setTimeout>>>
+  >({})
+
+  const clearFlashAfter = (
+    type: "score" | "reb" | "ast",
+    ms: number,
+    clear: () => void
+  ) => {
+    clearTimeout(flashTimers.current[type])
+    flashTimers.current[type] = setTimeout(clear, ms)
+  }
+
   // Triggers a stat event on a player — resets the 10s timer if they already have one
   const triggerStatEvent = (playerId: string, stat: StatEvent["stat"]) => {
     // Clear existing timer for this player if there is one
@@ -142,18 +156,18 @@ export const useBoxscoreFeed = () => {
             // Scoring animation
             setScoringTricode(change.tricode)
             setScoringPlayerId(change.playerId)
-            setTimeout(() => {
+            clearFlashAfter("score", 2000, () => {
               setScoringPlayerId(null)
               setScoringTricode(null)
-            }, 2000)
+            })
           } else if (change.type === "reb") {
             // Rebound flash — brief purple
             setRebFlashId(change.playerId)
-            setTimeout(() => setRebFlashId(null), 1500)
+            clearFlashAfter("reb", 1500, () => setRebFlashId(null))
           } else if (change.type === "ast") {
             // Assist flash — brief teal
             setAstFlashId(change.playerId)
-            setTimeout(() => setAstFlashId(null), 1500)
+            clearFlashAfter("ast", 1500, () => setAstFlashId(null))
           } else {
             // Rotates into the 4th stat slot for 10s
             triggerStatEvent(change.playerId, change.stat)
@@ -192,8 +206,9 @@ export const useBoxscoreFeed = () => {
       chrome.runtime.onMessage.removeListener(handleMessage)
       chrome.storage.onChanged.removeListener(handleStorageChange)
       clearInterval(ticker)
-      // Clear all stat event timers on unmount
+      // Clear all flash timers on unmount
       statEventTimers.current.forEach((t) => clearTimeout(t))
+      Object.values(flashTimers.current).forEach((t) => clearTimeout(t))
     }
   }, [])
 

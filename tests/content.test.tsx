@@ -244,15 +244,30 @@ describe("stat events", () => {
     expect(shown()).not.toBe(color)
   })
 
-  // KNOWN BUG: the first basket's timer is not cancelled, so it clears the
-  // second highlight early. Rebound and assist flashes have the same problem.
-  it.fails("gives a second basket its full highlight", async () => {
+  it("gives a second basket its full highlight", async () => {
     await start("fouls")
     receive(boxscoreMessage({ pts: 22 }))
     wait(1500)
     receive(boxscoreMessage({ pts: 24 }))
-    wait(1000)
+    wait(1999)
     expect(nameColor()).toBe(GOLD)
+    wait(1)
+    expect(nameColor()).toBe("white")
+  })
+
+  it.each([
+    ["reb", 7, "rgb(180, 92, 255)"],
+    ["ast", 9, "rgb(0, 204, 255)"]
+  ])("gives a second %s its full flash", async (stat, value, color) => {
+    await start("fouls")
+    receive(boxscoreMessage({ [stat]: value }))
+    wait(1000)
+    receive(boxscoreMessage({ [stat]: value + 1 }))
+    const shown = () => within(card()).getByText(String(value + 1)).style.color
+    wait(1499)
+    expect(shown()).toBe(color)
+    wait(1)
+    expect(shown()).not.toBe(color)
   })
 
   it("does not flash a player who just came on court", async () => {
