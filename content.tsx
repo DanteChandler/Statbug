@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react"
 import { calculateEspnFantasyPoints } from "./fantasy"
 import FantasySidebar from "./FantasySidebar"
 import { formatMinutes } from "./format"
+import { clockToSeconds, formatPlayClock } from "./overlay-clock"
+import { getOverlayLayout } from "./overlay-layout"
 import { normalizeDisplayMode, normalizeFourthStatMode } from "./settings"
+import { detectStatChanges, getFourthStat } from "./stat-events"
+import type { SlotStat } from "./stat-events"
 import type { DisplayMode, FourthStatMode } from "./types"
 
 // Inject on regular websites so Statbug can overlay whichever streaming tab is selected.
@@ -66,19 +70,8 @@ const NBA_COLORS: Record<string, string> = {
 // Which stat is currently being highlighted on a player, and what type of event triggered it
 type StatEvent = {
   playerId: string
-  stat: "blk" | "stl" | "tov" | "foul4" | "foul5" | "pf"
+  stat: SlotStat
   expiresAt: number
-}
-
-// Formats an ISO clock string into a readable "Q3 5:30" label
-const formatPlayClock = (clock: string, period: number): string => {
-  if (!clock || !period) return ""
-  const match = clock.match(/PT(\d+)M(\d+\.?\d*)S/)
-  if (!match) return ""
-  const mins = parseInt(match[1])
-  const secs = Math.floor(parseFloat(match[2]))
-  const quarterLabel = period > 4 ? `OT${period - 4}` : `Q${period}`
-  return `${quarterLabel} ${mins}:${secs.toString().padStart(2, "0")}`
 }
 
 function StatbugBar() {
@@ -122,13 +115,6 @@ function StatbugBar() {
   const statEventTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map()
   )
-
-  const clockToSeconds = (clockStr: string): number => {
-    if (!clockStr) return 0
-    const match = clockStr.match(/PT(\d+)M(\d+\.?\d*)S/)
-    if (!match) return 0
-    return parseInt(match[1]) * 60 + parseFloat(match[2])
-  }
 
   const secondsToDisplay = (secs: number): string => {
     if (secs <= 0) return "0:00"
@@ -238,59 +224,39 @@ function StatbugBar() {
       const prev = prevDataRef.current
 
       if (prev) {
-        // Helper to detect stat changes on a team's on-court players
-        const detectStatChanges = (currTeam: any, prevTeam: any) => {
-          currTeam.onCourt?.forEach((p: any) => {
-            const pp = prevTeam.onCourt?.find((x: any) => x.id === p.id)
-            if (!pp) return
-
+        for (const change of [
+          ...detectStatChanges(
+            msg.awayTeam,
+            prev.awayTeam,
+            fourthStatModeRef.current
+          ),
+          ...detectStatChanges(
+            msg.homeTeam,
+            prev.homeTeam,
+            fourthStatModeRef.current
+          )
+        ]) {
+          if (change.type === "score") {
             // Scoring animation
-            if (p.pts > pp.pts) {
-              setScoringTricode(currTeam.tricode)
-              setScoringPlayerId(p.id)
-              setTimeout(() => {
-                setScoringPlayerId(null)
-                setScoringTricode(null)
-              }, 2000)
-            }
-
+            setScoringTricode(change.tricode)
+            setScoringPlayerId(change.playerId)
+            setTimeout(() => {
+              setScoringPlayerId(null)
+              setScoringTricode(null)
+            }, 2000)
+          } else if (change.type === "reb") {
             // Rebound flash — brief purple
-            if (p.reb > pp.reb) {
-              setRebFlashId(p.id)
-              setTimeout(() => setRebFlashId(null), 1500)
-            }
-
+            setRebFlashId(change.playerId)
+            setTimeout(() => setRebFlashId(null), 1500)
+          } else if (change.type === "ast") {
             // Assist flash — brief teal
-            if (p.ast > pp.ast) {
-              setAstFlashId(p.id)
-              setTimeout(() => setAstFlashId(null), 1500)
-            }
-
-            // Block — triggers rotating 4th stat for 10s
-            if (p.blk > pp.blk) triggerStatEvent(p.id, "blk")
-
-            // Steal — triggers rotating 4th stat for 10s
-            if (p.stl > pp.stl) triggerStatEvent(p.id, "stl")
-
-            // Turnover — triggers rotating 4th stat for 10s (negative)
-            if (p.tov > pp.tov) triggerStatEvent(p.id, "tov")
-
-            // Foul handling depends on the 4th-slot mode
-            if (fourthStatModeRef.current === "fpts") {
-              // FPTS mode: every personal foul is a transient 10s event
-              if (p.fouls > pp.fouls) triggerStatEvent(p.id, "pf")
-            } else {
-              // Foul danger (4th foul)
-              if (p.fouls === 4 && pp.fouls < 4) triggerStatEvent(p.id, "foul4")
-
-              // Fouled out (5th foul)
-              if (p.fouls >= 5 && pp.fouls < 5) triggerStatEvent(p.id, "foul5")
-            }
-          })
+            setAstFlashId(change.playerId)
+            setTimeout(() => setAstFlashId(null), 1500)
+          } else {
+            // Rotates into the 4th stat slot for 10s
+            triggerStatEvent(change.playerId, change.stat)
+          }
         }
-
-        detectStatChanges(msg.awayTeam, prev.awayTeam)
-        detectStatChanges(msg.homeTeam, prev.homeTeam)
       }
 
       const isGameLive = msg.gameStatus === 2
@@ -338,28 +304,8 @@ function StatbugBar() {
     const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"
     const homeColor = NBA_COLORS[data.homeTeam.tricode] || "#333"
 
-    // Compact mode kicks in below 1300px — switches to vertical card layout
-    const isCompact = windowWidth < 1300
-    const compactScale = isCompact
-      ? Math.max(0.72, Math.min(1.15, windowWidth / 1000))
-      : 1
-    const compactPx = (value: number) =>
-      `${Number((value * compactScale).toFixed(1))}px`
-
-    // Wide layout: the 10 cards share the window equally, so the text column
-    // is roughly (window / 10) minus accent bar, headshot, chevron and padding.
-    // When it gets narrow, use short labels and scale the fonts down.
-    const wideTextColWidth = windowWidth / 10 - 3 - 55 - 14 - 8
-    const tight = !isCompact && wideTextColWidth < 104
-    const wideScale = tight
-      ? Math.max(0.72, Math.min(1, wideTextColWidth / 96))
-      : 1
-    const wpx = (value: number) => `${Number((value * wideScale).toFixed(1))}px`
-    // "FPTS" is the only 4th-slot label longer than 3 characters
-    const shortLabel = (label: string) =>
-      label === "FPTS" && (tight || (isCompact && windowWidth < 900))
-        ? "FP"
-        : label
+    const { isCompact, compactPx, tight, wideScale, wpx, shortLabel } =
+      getOverlayLayout(windowWidth)
 
     const TimeoutDots = ({ count }: { count: number }) => (
       <div style={{ display: "flex", gap: "3px", alignItems: "center" }}>
@@ -455,72 +401,7 @@ function StatbugBar() {
         const cardBg = i % 2 === 0 ? `${teamColor}ff` : `${teamColor}ee`
 
         // The 4th stat rotates based on active event — defaults to PF
-        const fourthStat = activeEvent
-          ? {
-              blk: {
-                label: "BLK",
-                value: p.blk,
-                color: "#00ff00",
-                anim: "statGreenPulse 0.5s ease-out"
-              },
-              stl: {
-                label: "STL",
-                value: p.stl,
-                color: "#00ff00",
-                anim: "statGreenPulse 0.5s ease-out"
-              },
-              tov: {
-                label: "TOV",
-                value: p.tov,
-                color: "#ff4757",
-                anim: "statRedPulse 0.5s ease-out"
-              },
-              foul4: {
-                label: "PF",
-                value: p.fouls,
-                color: "#ffdd00",
-                anim: "statYellowPulse 0.5s ease-out"
-              },
-              foul5: {
-                label: "PF",
-                value: p.fouls,
-                color: "#ff4757",
-                anim: "statRedPulse 0.5s ease-out"
-              },
-              // FPTS mode: every foul flashes PF, escalating color with foul count
-              pf: {
-                label: "PF",
-                value: p.fouls,
-                color:
-                  p.fouls >= 5
-                    ? "#ff4757"
-                    : p.fouls >= 4
-                      ? "#ffdd00"
-                      : "rgba(255,255,255,0.9)",
-                anim:
-                  p.fouls >= 5
-                    ? "statRedPulse 0.5s ease-out"
-                    : "statYellowPulse 0.5s ease-out"
-              }
-            }[activeEvent.stat]
-          : fourthStatMode === "fpts"
-            ? {
-                label: "FPTS",
-                value: calculateEspnFantasyPoints(p),
-                color: "rgba(255,255,255,0.9)",
-                anim: "none"
-              }
-            : {
-                label: "PF",
-                value: p.fouls,
-                color:
-                  p.fouls >= 5
-                    ? "#ff4757"
-                    : p.fouls >= 4
-                      ? "#ffdd00"
-                      : "rgba(255,255,255,0.9)",
-                anim: "none"
-              }
+        const fourthStat = getFourthStat(p, activeEvent?.stat, fourthStatMode)
 
         // ── COMPACT CARD (vertical layout, used when window < 1000px) ──
         if (isCompact) {
