@@ -247,9 +247,7 @@ describe("selected game feed", () => {
     ).toEqual(new Set([11]))
   })
 
-  // KNOWN BUG: a fetch that was in flight during the switch still pushes the
-  // old game's snapshot into the new game's buffer
-  it.fails("ignores an old game's response that arrives late", async () => {
+  it("ignores an old game's response that arrives late", async () => {
     const { sent, send, chrome, routes } = await bootWatching({
       stored: watching,
       routes: { ...liveRoutes(), boxscore_G2: gameWithScore(11) }

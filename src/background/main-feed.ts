@@ -30,20 +30,22 @@ export const changeGame = (gameId: string) => {
 
 // Main function to pull live data from NBA's static CDN
 export const fetchGameData = async () => {
-  if (simulator.isRunning() || !currentGameId) return
+  // The user can switch games while a request is in flight
+  const gameId = currentGameId
+  if (simulator.isRunning() || !gameId) return
 
   try {
-    const { game, fetchedAt } = await getBoxscore(currentGameId)
+    const { game, fetchedAt } = await getBoxscore(gameId)
 
     let actions: any[] = []
     try {
-      const pbpData = await fetchJsonFromCandidates(
-        playByPlayUrls(currentGameId)
-      )
+      const pbpData = await fetchJsonFromCandidates(playByPlayUrls(gameId))
       actions = pbpData.game?.actions || []
     } catch (e) {
       console.warn("PBP not available")
     }
+
+    if (gameId !== currentGameId) return
 
     const payload = buildBoxscorePayload(game, actions, fetchedAt)
     dataBuffer.push({ timestamp: fetchedAt, payload })
@@ -51,7 +53,7 @@ export const fetchGameData = async () => {
   } catch (e) {
     if (isNotYetAvailable(e)) {
       // Boxscore file isn't published yet (pre-tip-off): not an error
-      logOncePerGame(currentGameId, "Boxscore not published yet")
+      logOncePerGame(gameId, "Boxscore not published yet")
     } else {
       console.error("Boxscore fetch failed", e)
     }
