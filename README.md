@@ -153,7 +153,6 @@ Statbug requests these Chrome permissions:
 | Permission              | Why it is needed                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `storage`               | Saves selected game, display mode, TV delay, and selected target tab locally.                                       |
-| `tabs`                  | Finds the active tab chosen by the user and sends the overlay only to that tab.                                     |
 | `declarativeNetRequest` | Adjusts NBA data requests so the public NBA endpoints respond reliably from an extension context.                   |
 | `<all_urls>`            | Allows Statbug to draw its overlay on the normal web page selected by the user, such as a streaming or sports site. |
 

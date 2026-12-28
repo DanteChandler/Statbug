@@ -36,12 +36,10 @@
     "permissions": [
       "alarms",
       "declarativeNetRequest",
-      "storage",
-      "tabs"
+      "storage"
     ],
     "host_permissions": [
-      "<all_urls>",
-      "*://*.espn.com/*"
+      "<all_urls>"
     ],
     "content_security_policy": {
       "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com https://lm-api-reads.fantasy.espn.com"
