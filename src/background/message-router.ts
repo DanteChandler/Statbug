@@ -6,6 +6,7 @@ import {
   scoreboardUrls
 } from "~nba/api"
 import { parseLeagueSchedule } from "~nba/schedule"
+import { normalizeDisplayMode } from "~shared/settings"
 import { simulator } from "~simulator"
 
 import {
@@ -35,6 +36,18 @@ const setDisplayMode = (mode: string, targetTabId: number | undefined) => {
     clearOtherTabs(null)
     setOverlayTab(null)
   }
+}
+
+// The overlay is on in one tab only, so every other tab is "off". Read from
+// storage because the worker may have just woken up.
+const sendDisplayMode = (tabId: number | undefined, sendResponse: Respond) => {
+  chrome.storage.local.get(["displayMode", "overlayTargetTabId"], (result) => {
+    const isOverlayTab =
+      tabId !== undefined && tabId === result.overlayTargetTabId
+    sendResponse({
+      mode: isOverlayTab ? normalizeDisplayMode(result.displayMode) : "off"
+    })
+  })
 }
 
 const sendSchedule = (sendResponse: Respond) => {
@@ -82,6 +95,9 @@ export const handleMessage = (
     case "SET_DISPLAY_MODE":
       setDisplayMode(msg.mode, targetTabOf(msg, sender))
       return
+    case "GET_DISPLAY_MODE":
+      sendDisplayMode(targetTabOf(msg, sender), sendResponse)
+      return true
 
     // Keep schedule fetches in the background worker so host permissions apply.
     case "FETCH_SCHEDULE":

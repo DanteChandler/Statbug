@@ -116,7 +116,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 - Settings live in `chrome.storage.local`, called directly. `@plasmohq/storage` is not installed.
 - `displayMode`: `off | statbug | fantasy | both` (default `statbug`). `fourthStatMode`: `fouls | fpts` (default `fouls`). `streakEffects`: boolean (default on).
-- The content script reacts to both storage changes and runtime messages. Changing the display mode from the popup also makes the active tab the overlay target.
+- The content script reacts to both storage changes and runtime messages. Changing the display mode from the popup also makes the active tab the overlay target. The overlay is on in that tab only: the popup and sidebar ask the worker (`GET_DISPLAY_MODE`), which answers `off` for every other tab. Don't read `displayMode` from storage to decide whether a tab shows something.
 
 ### Things to preserve
 

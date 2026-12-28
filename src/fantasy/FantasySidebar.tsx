@@ -115,13 +115,18 @@ export default function FantasySidebar() {
   useEffect(() => {
     try {
       chrome.storage.local.get(
-        ["displayMode", "espnConfig", STORAGE_COLLAPSED_KEY],
+        ["espnConfig", STORAGE_COLLAPSED_KEY],
         (result) => {
-          setDisplayMode(normalizeDisplayMode(result.displayMode))
           setEspnConfig(result.espnConfig ?? null)
           setCollapsed(!!result[STORAGE_COLLAPSED_KEY])
         }
       )
+      // Not from storage: the saved mode only applies to the overlay's tab.
+      // Later changes arrive as SET_DISPLAY_MODE.
+      chrome.runtime.sendMessage({ type: "GET_DISPLAY_MODE" }, (res) => {
+        if (chrome.runtime.lastError || !res) return
+        setDisplayMode(normalizeDisplayMode(res.mode))
+      })
     } catch {}
 
     const onStorage = (
@@ -129,8 +134,6 @@ export default function FantasySidebar() {
       area: string
     ) => {
       if (area !== "local") return
-      if (changes.displayMode)
-        setDisplayMode(normalizeDisplayMode(changes.displayMode.newValue))
       if (changes.espnConfig) setEspnConfig(changes.espnConfig.newValue ?? null)
     }
     chrome.storage.onChanged.addListener(onStorage)

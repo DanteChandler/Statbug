@@ -40,6 +40,7 @@ const mount = async (
       }
     },
     GET_SIMULATION_STATUS: { running: false },
+    GET_DISPLAY_MODE: { mode: stored.displayMode ?? "off" },
     ...replies
   }
   mock.chrome.runtime.sendMessage.mockImplementation((msg, cb) => {
@@ -199,6 +200,27 @@ describe("settings", () => {
     expect(sent("SET_DISPLAY_MODE")).toEqual([
       { type: "SET_DISPLAY_MODE", mode, tabId: 1 }
     ])
+  })
+
+  it("shows the mode of the tab it was opened on", async () => {
+    const pressed = () =>
+      within(screen.getByRole("group", { name: "Display mode" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent)
+
+    await mount({ displayMode: "both" })
+    expect(sent("GET_DISPLAY_MODE")).toEqual([
+      { type: "GET_DISPLAY_MODE", tabId: 1 }
+    ])
+    expect(pressed()).toEqual(["Both"])
+    cleanup()
+
+    // The overlay is on in another tab: show Off, but leave it running there
+    await mount({ displayMode: "both" }, { GET_DISPLAY_MODE: { mode: "off" } })
+    expect(pressed()).toEqual(["Off"])
+    expect(mock.store.displayMode).toBe("both")
+    expect(sent("SET_DISPLAY_MODE")).toEqual([])
   })
 
   it("sets the 4th stat", async () => {

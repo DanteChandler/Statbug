@@ -297,6 +297,25 @@ describe("overlay tab targeting", () => {
     expect(store.overlayTargetTabId).toBeNull()
   })
 
+  it("reports the mode for the overlay tab, and off everywhere else", async () => {
+    const { send } = await bootBackground({
+      stored: { overlayTargetTabId: 1, displayMode: "both" }
+    })
+    const mode = async (msg: any, sender?: any) =>
+      (await send({ type: "GET_DISPLAY_MODE", ...msg }, sender)).mode
+    expect(await mode({ tabId: 1 })).toBe("both")
+    expect(await mode({ tabId: 2 })).toBe("off")
+    expect(await mode({}, { tab: { id: 1 } })).toBe("both")
+    expect(await mode({}, { tab: { id: 2 } })).toBe("off")
+    expect(await mode({})).toBe("off")
+  })
+
+  it("is off in every tab when no tab is chosen", async () => {
+    const { send } = await bootBackground({ stored: { displayMode: "both" } })
+    const reply = await send({ type: "GET_DISPLAY_MODE", tabId: 1 })
+    expect(reply).toEqual({ mode: "off" })
+  })
+
   it("forgets a target tab that can no longer be reached", async () => {
     const { chrome, store } = await bootWatching({
       stored: watching,

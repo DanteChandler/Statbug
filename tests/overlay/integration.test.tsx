@@ -59,6 +59,22 @@ describe("simulator in the overlay", () => {
     expect(screen.queryByTitle("Nikola Jokić")).toBeNull()
   })
 
+  it("stays off on a new page while the overlay is on in another tab", async () => {
+    const { send } = await connect({
+      displayMode: "both",
+      overlayTargetTabId: 2
+    })
+    expect(screen.queryByText("Fantasy")).toBeNull()
+    expect(bar()).toBeNull()
+    await send({ type: "SET_DISPLAY_MODE", mode: "fantasy", tabId: 1 })
+    expect(screen.getByText("Fantasy")).toBeTruthy()
+  })
+
+  it("comes back when the overlay's own tab is refreshed", async () => {
+    await connect({ displayMode: "fantasy", overlayTargetTabId: 1 })
+    expect(screen.getByText("Fantasy")).toBeTruthy()
+  })
+
   it("clears the bar when stopped with no game selected", async () => {
     const { send } = await connect({ displayMode: "both" })
     await send({ type: "START_SIMULATION", tabId: 1 })
