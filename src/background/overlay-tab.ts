@@ -18,13 +18,24 @@ export const setOverlayTab = (
   chrome.storage.local.set({ overlayTargetTabId, ...alsoStore })
 }
 
-// Sends to the overlay tab, and forgets the tab if it can't be reached
+// Sends to the overlay tab, and forgets the tab once it has been closed. A
+// message can also fail because the page is still loading, so check first.
 export const sendToOverlay = (message: unknown) => {
-  if (!overlayTargetTabId) return
-  chrome.tabs
-    .sendMessage(overlayTargetTabId, message)
-    .catch(() => setOverlayTab(null))
+  const tabId = overlayTargetTabId
+  if (!tabId) return
+  chrome.tabs.sendMessage(tabId, message).catch(() =>
+    chrome.tabs.get(tabId).catch(() => {
+      if (overlayTargetTabId === tabId) setOverlayTab(null)
+    })
+  )
 }
+
+// False on pages Statbug can't run on, or that need a refresh first
+export const canShowOverlay = (tabId: number): Promise<boolean> =>
+  chrome.tabs.sendMessage(tabId, { type: "PING" }).then(
+    () => true,
+    () => false
+  )
 
 export const sendModeToTab = (tabId: number, mode: string) => {
   chrome.tabs

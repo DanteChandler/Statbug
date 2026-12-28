@@ -15,7 +15,12 @@ import {
   refreshFantasy
 } from "./fantasy-feed"
 import { changeGame } from "./main-feed"
-import { clearOtherTabs, sendModeToTab, setOverlayTab } from "./overlay-tab"
+import {
+  canShowOverlay,
+  clearOtherTabs,
+  sendModeToTab,
+  setOverlayTab
+} from "./overlay-tab"
 import { startSimulation, stopSimulation } from "./simulation"
 import { setLatencySeconds } from "./tv-delay"
 
@@ -41,13 +46,18 @@ const setDisplayMode = (mode: string, targetTabId: number | undefined) => {
 // The overlay is on in one tab only, so every other tab is "off". Read from
 // storage because the worker may have just woken up.
 const sendDisplayMode = (tabId: number | undefined, sendResponse: Respond) => {
-  chrome.storage.local.get(["displayMode", "overlayTargetTabId"], (result) => {
-    const isOverlayTab =
-      tabId !== undefined && tabId === result.overlayTargetTabId
-    sendResponse({
-      mode: isOverlayTab ? normalizeDisplayMode(result.displayMode) : "off"
-    })
-  })
+  chrome.storage.local.get(
+    ["displayMode", "overlayTargetTabId"],
+    async (result) => {
+      const isOn =
+        tabId !== undefined &&
+        tabId === result.overlayTargetTabId &&
+        (await canShowOverlay(tabId))
+      sendResponse({
+        mode: isOn ? normalizeDisplayMode(result.displayMode) : "off"
+      })
+    }
+  )
 }
 
 const sendSchedule = (sendResponse: Respond) => {

@@ -77,6 +77,7 @@ export const createChromeMock = (stored: Record<string, any> = {}) => {
         const tabs = [{ id: 1 }, { id: 2 }]
         return cb ? cb(tabs) : Promise.resolve(tabs)
       }),
+      get: vi.fn((tabId: number): any => Promise.resolve({ id: tabId })),
       sendMessage: vi.fn((_tabId: number, _msg: any) => Promise.resolve())
     },
     alarms: { create: vi.fn(), onAlarm },
