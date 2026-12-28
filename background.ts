@@ -1,11 +1,20 @@
+import { buildBoxscorePayload } from "./boxscore"
 import { pickDelayed } from "./delay"
 import {
   ESPN_TEAM_ID_TO_NBA_TRICODE,
   EspnFetchError,
   fetchEspnRoster
 } from "./espn"
-import { formatMinutes } from "./format"
 import { matchRosterToGames } from "./matcher"
+import {
+  boxscoreUrls,
+  fetchJsonFromCandidates,
+  isNotYetAvailable,
+  leagueScheduleUrls,
+  playByPlayUrls,
+  scoreboardUrls
+} from "./nba-api"
+import { parseLeagueScheduleCounts } from "./schedule"
 import { simulator } from "./simulator"
 import type {
   EspnConfig,
@@ -19,14 +28,6 @@ let latencyDelayMs = 0
 let overlayTargetTabId: number | null = null
 // Buffer to store historical API responses so we can artificially delay the broadcast
 let dataBuffer: { timestamp: number; payload: any }[] = []
-
-const NBA_CDN_BASE = "https://cdn.nba.com/static/json/liveData"
-const NBA_S3_BASE =
-  "https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/liveData"
-
-const NBA_HEADERS = {
-  Accept: "application/json"
-}
 
 const DNR_ACTION_MODIFY_HEADERS =
   "modifyHeaders" as chrome.declarativeNetRequest.RuleActionType
@@ -85,90 +86,6 @@ const setupNbaRequestHeaders = () => {
 }
 
 setupNbaRequestHeaders()
-
-// Thrown when every candidate URL failed; keeps the HTTP statuses we saw so
-// callers can tell "file not published yet" (403/404) from real failures.
-class NbaFetchError extends Error {
-  statuses: (number | null)[]
-  constructor(message: string, statuses: (number | null)[]) {
-    super(message)
-    this.statuses = statuses
-  }
-}
-
-// NBA's CDN returns 403/404 for boxscores that don't exist yet (pre-tip-off).
-const isNotYetAvailable = (err: unknown) =>
-  err instanceof NbaFetchError &&
-  err.statuses.length > 0 &&
-  err.statuses.every((s) => s === 403 || s === 404)
-
-// Try the CDN first, then the underlying mediaops bucket if the CDN refuses us.
-const fetchJsonFromCandidates = async (urls: string[]) => {
-  const errors: string[] = []
-  const statuses: (number | null)[] = []
-
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, {
-        cache: "no-store",
-        headers: NBA_HEADERS
-      })
-
-      if (!res.ok) {
-        statuses.push(res.status)
-        throw new Error(`${res.status} ${res.statusText}`.trim())
-      }
-
-      return res.json()
-    } catch (err) {
-      if (statuses.length < errors.length + 1) statuses.push(null)
-      errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`)
-    }
-  }
-
-  throw new NbaFetchError(
-    `NBA API returned no usable response. ${errors.join(" | ")}`,
-    statuses
-  )
-}
-
-const scoreboardUrls = () => [
-  `${NBA_CDN_BASE}/scoreboard/todaysScoreboard_00.json`,
-  `${NBA_S3_BASE}/scoreboard/todaysScoreboard_00.json`
-]
-
-const boxscoreUrls = (gameId: string) => [
-  `${NBA_CDN_BASE}/boxscore/boxscore_${gameId}.json`,
-  `${NBA_S3_BASE}/boxscore/boxscore_${gameId}.json`
-]
-
-const playByPlayUrls = (gameId: string) => [
-  `${NBA_CDN_BASE}/playbyplay/playbyplay_${gameId}.json`,
-  `${NBA_S3_BASE}/playbyplay/playbyplay_${gameId}.json`
-]
-
-const leagueScheduleUrls = () => [
-  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
-  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
-]
-
-const parseLeagueScheduleCounts = (data: any): Record<string, number> => {
-  const counts: Record<string, number> = {}
-  const gameDates = data?.leagueSchedule?.gameDates || []
-  for (const gd of gameDates) {
-    const rawDate = gd?.gameDate || ""
-    const parts = rawDate.split(" ")[0].split("/")
-    if (parts.length === 3) {
-      const year = parts[2]
-      const month = parts[0].padStart(2, "0")
-      const day = parts[1].padStart(2, "0")
-      const key = `${year}-${month}-${day}`
-      const numGames = Array.isArray(gd.games) ? gd.games.length : 0
-      counts[key] = numGames
-    }
-  }
-  return counts
-}
 
 // Attempt to load saved preferences (game ID and sync delay) when the extension boots up
 try {
@@ -354,67 +271,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 })
 
-// Helper function to extract and format stats for the 5 players currently on the court
-const getOnCourtPlayers = (team: any) => {
-  return team.players
-    .filter((p: any) => p.oncourt === "1")
-    .slice(0, 5)
-    .map((p: any) => ({
-      id: p.personId,
-      name: p.nameI,
-      // Jersey number shown as a small badge next to the name
-      number: p.jerseyNum || "",
-      position: p.position || "",
-      pts: p.statistics.points,
-      reb: p.statistics.reboundsTotal,
-      ast: p.statistics.assists,
-      fouls: p.statistics.foulsPersonal,
-      min: formatMinutes(p.statistics.minutes, p.statistics.minutesCalculated),
-      fgm: p.statistics.fieldGoalsMade,
-      fga: p.statistics.fieldGoalsAttempted,
-      tpm: p.statistics.threePointersMade,
-      tpa: p.statistics.threePointersAttempted,
-      ftm: p.statistics.freeThrowsMade,
-      fta: p.statistics.freeThrowsAttempted,
-      oreb: p.statistics.reboundsOffensive,
-      stl: p.statistics.steals,
-      blk: p.statistics.blocks,
-      tov: p.statistics.turnovers,
-      plusMinus: p.statistics.plusMinusPoints
-    }))
-}
-
-// Helper to build team-level stats for the team stats drawer
-const getTeamStats = (team: any) => ({
-  fgm: team.statistics.fieldGoalsMade,
-  fga: team.statistics.fieldGoalsAttempted,
-  fgPct: team.statistics.fieldGoalsPercentage
-    ? `${(team.statistics.fieldGoalsPercentage * 100).toFixed(1)}%`
-    : "-",
-  tpm: team.statistics.threePointersMade,
-  tpa: team.statistics.threePointersAttempted,
-  tpPct: team.statistics.threePointersPercentage
-    ? `${(team.statistics.threePointersPercentage * 100).toFixed(1)}%`
-    : "-",
-  ftm: team.statistics.freeThrowsMade,
-  fta: team.statistics.freeThrowsAttempted,
-  ftPct: team.statistics.freeThrowsPercentage
-    ? `${(team.statistics.freeThrowsPercentage * 100).toFixed(1)}%`
-    : "-",
-  reb: team.statistics.reboundsTotal,
-  oreb: team.statistics.reboundsOffensive,
-  dreb: team.statistics.reboundsDefensive,
-  ast: team.statistics.assists,
-  tov: team.statistics.turnovers,
-  stl: team.statistics.steals,
-  blk: team.statistics.blocks,
-  pitp: team.statistics.pointsInThePaint,
-  fastBreak: team.statistics.pointsFastBreak,
-  secondChance: team.statistics.pointsSecondChance,
-  benchPts: team.statistics.benchPoints,
-  foulsTeam: team.statistics.foulsTeam
-})
-
 // Shared boxscore fetch: the main Statbug poll and the fantasy sync both go
 // through here, so they reuse one response (2s de-dupe) and share the exact
 // same `fetchedAt` timestamp. That keeps both delay buffers on the same moment.
@@ -457,64 +313,7 @@ const fetchGameData = async () => {
       console.warn("PBP not available")
     }
 
-    // Grab the last 5 plays with descriptions for the play-by-play ticker
-    const recentPlays: { text: string; clock: string; period: number }[] = []
-    for (let i = actions.length - 1; i >= 0 && recentPlays.length < 5; i--) {
-      const a = actions[i]
-      if (a.description) {
-        recentPlays.push({
-          text: a.description,
-          // Game clock at the time the play happened
-          clock: a.clock || "",
-          period: a.period || 0
-        })
-      }
-    }
-
-    const latestPlay = recentPlays[0] || {
-      text:
-        game.gameStatus === 1
-          ? "Awaiting tip-off..."
-          : "Waiting for play data...",
-      clock: "",
-      period: 0
-    }
-
-    const payload = {
-      type: "UPDATE_BOXSCORE",
-      // Identifies this data fetch so the overlay can ignore the 1s re-sends
-      // of the same snapshot (otherwise its local game clock would freeze)
-      fetchedAt,
-      clock: game.gameClock,
-      period: game.period,
-      gameStatus: game.gameStatus,
-      // Most recent play for the ticker
-      latestPlay: latestPlay.text,
-      latestPlayClock: latestPlay.clock,
-      latestPlayPeriod: latestPlay.period,
-      awayTeam: {
-        score: game.awayTeam.score,
-        tricode: game.awayTeam.teamTricode,
-        name: game.awayTeam.teamName,
-        timeouts: game.awayTeam.timeoutsRemaining,
-        fouls: game.awayTeam.statistics.foulsTeam,
-        inBonus: game.awayTeam.inBonus == 1,
-        onCourt: getOnCourtPlayers(game.awayTeam),
-        // Full team stats for the slide-down drawer
-        teamStats: getTeamStats(game.awayTeam)
-      },
-      homeTeam: {
-        score: game.homeTeam.score,
-        tricode: game.homeTeam.teamTricode,
-        name: game.homeTeam.teamName,
-        timeouts: game.homeTeam.timeoutsRemaining,
-        fouls: game.homeTeam.statistics.foulsTeam,
-        inBonus: game.homeTeam.inBonus == 1,
-        onCourt: getOnCourtPlayers(game.homeTeam),
-        teamStats: getTeamStats(game.homeTeam)
-      }
-    }
-
+    const payload = buildBoxscorePayload(game, actions, fetchedAt)
     dataBuffer.push({ timestamp: fetchedAt, payload })
     if (dataBuffer.length > 120) dataBuffer.shift()
   } catch (e) {

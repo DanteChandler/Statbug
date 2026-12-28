@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { parseLeagueScheduleCounts } from "./schedule"
 import {
   normalizeDisplayMode,
   normalizeFourthStatMode,
@@ -42,24 +43,6 @@ const LEAGUE_SCHEDULE_URL =
 const LEAGUE_SCHEDULE_FALLBACK_URL =
   "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
 
-const parseScheduleCounts = (data: any): Record<string, number> => {
-  const counts: Record<string, number> = {}
-  const gameDates = data?.leagueSchedule?.gameDates || []
-  for (const gd of gameDates) {
-    const rawDate = gd?.gameDate || ""
-    const parts = rawDate.split(" ")[0].split("/")
-    if (parts.length === 3) {
-      const year = parts[2]
-      const month = parts[0].padStart(2, "0")
-      const day = parts[1].padStart(2, "0")
-      const key = `${year}-${month}-${day}`
-      const numGames = Array.isArray(gd.games) ? gd.games.length : 0
-      counts[key] = numGames
-    }
-  }
-  return counts
-}
-
 const fetchLeagueScheduleJsonDirectly = async (): Promise<
   Record<string, number>
 > => {
@@ -72,7 +55,7 @@ const fetchLeagueScheduleJsonDirectly = async (): Promise<
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
-      const counts = parseScheduleCounts(data)
+      const counts = parseLeagueScheduleCounts(data)
       if (chrome?.storage?.local) {
         chrome.storage.local.set({
           leagueScheduleCounts: counts,
