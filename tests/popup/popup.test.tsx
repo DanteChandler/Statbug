@@ -34,6 +34,7 @@ const mount = async (
   await act(async () => void render(<Popup />))
 }
 const click = (el: Element) => act(async () => void fireEvent.click(el))
+const openTab = (name: string) => click(screen.getByRole("tab", { name }))
 const sent = (type: string) =>
   mock.chrome.runtime.sendMessage.mock.calls
     .map(([m]) => m)
@@ -58,22 +59,24 @@ describe("game list", () => {
         FETCH_SCHEDULE: {
           success: true,
           data: scoreboard([
-            nbaGame(),
+            nbaGame({ gameStatusText: "" }),
             nbaGame({
               gameId: "G2",
               gameStatus: 1,
+              gameTimeUTC: undefined,
               homeTeam: { teamTricode: "DEN" }
             }),
             nbaGame({
               gameId: "G3",
               gameStatus: 3,
+              gameStatusText: "Final",
               homeTeam: { teamTricode: "PHX" }
             })
           ])
         }
       }
     )
-    for (const text of ["LAL", "LIVE", "PRE", "FINAL"])
+    for (const text of ["LAL", "Live", "Upcoming", "Final"])
       expect(screen.getByText(text)).toBeTruthy()
     await click(screen.getByText("DEN"))
     expect(mock.store.selectedGameId).toBe("G2")
@@ -115,6 +118,39 @@ describe("game list", () => {
   })
 })
 
+describe("spoilers and prompts", () => {
+  const live = nbaGame({
+    gameStatusText: "Q4 2:31",
+    awayTeam: { teamTricode: "LAL", score: 98 },
+    homeTeam: { teamTricode: "BOS", score: 101 }
+  })
+  const replies = {
+    FETCH_SCHEDULE: { success: true, data: scoreboard([live]) }
+  }
+
+  it("shows the live score and clock without a TV delay", async () => {
+    await mount({}, replies)
+    for (const text of ["98", "101", "Q4 2:31"])
+      expect(screen.getByText(text)).toBeTruthy()
+  })
+
+  it("hides the live score and clock with a TV delay", async () => {
+    await mount({ delaySeconds: 30 }, replies)
+    expect(screen.getByText("Live")).toBeTruthy()
+    for (const text of ["98", "101", "Q4 2:31"])
+      expect(screen.queryByText(text)).toBeNull()
+  })
+
+  it("asks for an ESPN team only when the sidebar needs one", async () => {
+    await mount({ displayMode: "both" })
+    await click(screen.getByText(/Add your ESPN team/))
+    expect(screen.getByLabelText("ESPN team URL")).toBeTruthy()
+    cleanup()
+    await mount({ displayMode: "statbug" })
+    expect(screen.queryByText(/Add your ESPN team/)).toBeNull()
+  })
+})
+
 describe("settings", () => {
   it.each([
     ["Off", "off"],
@@ -132,17 +168,19 @@ describe("settings", () => {
 
   it("sets the 4th stat", async () => {
     await mount()
-    await click(screen.getByRole("button", { name: "FPTS" }))
+    await openTab("Fantasy")
+    await click(screen.getByRole("button", { name: "Fantasy points" }))
     expect(mock.store.fourthStatMode).toBe("fpts")
   })
 
   it("parses, saves and clears the ESPN URL", async () => {
     await mount()
+    await openTab("Fantasy")
     const input = screen.getByPlaceholderText(/ESPN Fantasy team URL/)
     const type = (value: string) =>
       act(async () => void fireEvent.change(input, { target: { value } }))
     await type(TEAM_URL)
-    expect(screen.getByText("✓ League 123 · Team 4 · Season 2027")).toBeTruthy()
+    expect(screen.getByText("✓ League 123, team 4, season 2027")).toBeTruthy()
     expect(mock.store).toMatchObject({
       espnLeagueUrl: TEAM_URL,
       espnConfig: { leagueId: "123", teamId: 4, seasonId: 2027 }
@@ -156,6 +194,7 @@ describe("settings", () => {
 
   it("accepts an ESPN URL without a season", async () => {
     await mount()
+    await openTab("Fantasy")
     await act(
       async () =>
         void fireEvent.change(
@@ -163,7 +202,7 @@ describe("settings", () => {
           { target: { value: TEAM_URL.replace("&seasonId=2027", "") } }
         )
     )
-    expect(screen.getByText("✓ League 123 · Team 4 · Season 2027")).toBeTruthy()
+    expect(screen.getByText("✓ League 123, team 4, season 2027")).toBeTruthy()
     expect(mock.store.espnConfig).toEqual({ leagueId: "123", teamId: 4 })
   })
 
@@ -171,13 +210,14 @@ describe("settings", () => {
     await mount({ delaySeconds: 12, espnLeagueUrl: TEAM_URL })
     const input = screen.getByRole<HTMLInputElement>("spinbutton")
     expect(input.value).toBe("12")
-    expect(screen.getByDisplayValue(TEAM_URL)).toBeTruthy()
     fireEvent.change(input, { target: { value: "30" } })
-    await click(screen.getByRole("button", { name: "SET" }))
+    await click(screen.getByRole("button", { name: "Save" }))
     expect(sent("SET_LATENCY")).toEqual([{ type: "SET_LATENCY", seconds: 30 }])
-    expect(screen.getByText("SAVED ✓")).toBeTruthy()
+    expect(screen.getByText("Saved")).toBeTruthy()
     act(() => void vi.advanceTimersByTime(2000))
-    expect(screen.getByText("SET")).toBeTruthy()
+    expect(screen.getByText("Save")).toBeTruthy()
+    await openTab("Fantasy")
+    expect(screen.getByDisplayValue(TEAM_URL)).toBeTruthy()
   })
 })
 
@@ -186,12 +226,12 @@ describe("simulator controls", () => {
     await mount()
     const header = screen.getByRole("heading", { name: "Statbug" })
     for (let i = 0; i < 4; i++) await click(header)
-    expect(screen.queryByText("DEV MODE")).toBeNull()
+    expect(screen.queryByText("Developer mode")).toBeNull()
     await click(header)
-    expect(screen.getByText("DEV MODE")).toBeTruthy()
+    expect(screen.getByText("Developer mode")).toBeTruthy()
     expect(mock.store.devModeUnlocked).toBe(true)
     for (let i = 0; i < 5; i++) await click(header)
-    expect(screen.queryByText("DEV MODE")).toBeNull()
+    expect(screen.queryByText("Developer mode")).toBeNull()
   })
 
   it.each([
@@ -214,13 +254,14 @@ describe("simulator controls", () => {
       { devModeUnlocked: true },
       { GET_SIMULATION_STATUS: { running: true } }
     )
-    expect(screen.getByText("● LIVE RUNNING")).toBeTruthy()
+    expect(screen.getByText(/Simulator running/)).toBeTruthy()
   })
 })
 
 describe("schedule calendar", () => {
   it("shows game counts and moves between months", async () => {
     await mount()
+    await openTab("Schedule")
     expect(screen.getByText("December 2026")).toBeTruthy()
     expect(screen.getByText("1 game")).toBeTruthy()
     await click(screen.getByTitle("Next Month"))

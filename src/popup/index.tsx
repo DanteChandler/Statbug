@@ -16,8 +16,19 @@ import { SimulatorCard } from "./components/SimulatorCard"
 import { TvDelay } from "./components/TvDelay"
 import { fetchLeagueScheduleJsonDirectly, fetchScheduleJson } from "./schedule"
 
+import "./style.css"
+
+type Tab = "games" | "fantasy" | "schedule"
+
+const tabs: { label: string; value: Tab }[] = [
+  { label: "Games", value: "games" },
+  { label: "Fantasy", value: "fantasy" },
+  { label: "Schedule", value: "schedule" }
+]
+
 export default function GameSelectorPopup() {
   // --- State Management ---
+  const [tab, setTab] = useState<Tab>("games")
   const [games, setGames] = useState<any[]>([])
   const [selectedGame, setSelectedGame] = useState<string>("")
   const [loading, setLoading] = useState(true)
@@ -279,89 +290,80 @@ export default function GameSelectorPopup() {
   const showDevControls =
     process.env.NODE_ENV === "development" || isDevUnlocked
 
+  const needsEspnTeam =
+    (displayMode === "fantasy" || displayMode === "both") && !espnConfig
+
   return (
-    <div
-      style={{
-        width: "320px",
-        maxHeight: "580px",
-        overflowY: "auto",
-        backgroundColor: "#0f0f14",
-        color: "white",
-        fontFamily: "sans-serif",
-        padding: "15px",
-        boxSizing: "border-box"
-      }}>
-      {/* HEADER WITH 5-CLICK SECRET TRIGGER */}
-      <div
-        onClick={handleHeaderClick}
-        title={showDevControls ? "Developer mode active" : undefined}
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "14px",
-          cursor: "pointer",
-          userSelect: "none"
-        }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "18px",
-            fontWeight: 900,
-            color: "#fff",
-            letterSpacing: "0.5px"
-          }}>
-          Statbug
-        </h1>
+    <div className="popup">
+      <div className="top">
+        {/* 5 clicks on the header toggle developer mode */}
+        <div className="header" onClick={handleHeaderClick}>
+          <h1>Statbug</h1>
+          {showDevControls && <span className="muted">Developer mode</span>}
+        </div>
+        <DisplayModePicker mode={displayMode} onChange={handleSetDisplayMode} />
         {showDevControls && (
-          <span
-            style={{
-              fontSize: "10px",
-              backgroundColor: "rgba(0, 255, 0, 0.15)",
-              color: "#00ff00",
-              border: "1px solid #00ff00",
-              borderRadius: "4px",
-              padding: "2px 6px",
-              fontWeight: "bold"
-            }}>
-            DEV MODE
-          </span>
+          <SimulatorCard
+            running={isSimulating}
+            onToggle={handleToggleSimulation}
+          />
         )}
       </div>
 
-      {showDevControls && (
-        <SimulatorCard
-          running={isSimulating}
-          onToggle={handleToggleSimulation}
+      <div className="tabs" role="tablist">
+        {tabs.map(({ label, value }) => (
+          <button
+            key={value}
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel" role="tabpanel" key={tab}>
+        {tab === "games" && (
+          <>
+            {needsEspnTeam && (
+              <button
+                className="button notice"
+                onClick={() => setTab("fantasy")}>
+                Add your ESPN team to use the fantasy sidebar
+              </button>
+            )}
+            <GameList
+              games={games}
+              loading={loading}
+              errorMsg={errorMsg}
+              selectedGame={selectedGame}
+              hideLiveScores={latencySeconds > 0}
+              onSelect={handleSelectGame}
+            />
+          </>
+        )}
+        {tab === "fantasy" && (
+          <FantasySettings
+            fourthStatMode={fourthStatMode}
+            espnLeagueUrl={espnLeagueUrl}
+            espnConfig={espnConfig}
+            onFourthStatChange={handleSetFourthStatMode}
+            onLeagueUrlChange={handleEspnUrlChange}
+          />
+        )}
+        {tab === "schedule" && (
+          <ScheduleCalendar gameCounts={gameCounts} loading={calendarLoading} />
+        )}
+      </div>
+
+      {tab === "games" && (
+        <TvDelay
+          seconds={latencySeconds}
+          saved={latencySaved}
+          onChange={setLatencySeconds}
+          onSave={handleSetLatency}
         />
       )}
-
-      <DisplayModePicker mode={displayMode} onChange={handleSetDisplayMode} />
-
-      <FantasySettings
-        fourthStatMode={fourthStatMode}
-        espnLeagueUrl={espnLeagueUrl}
-        espnConfig={espnConfig}
-        onFourthStatChange={handleSetFourthStatMode}
-        onLeagueUrlChange={handleEspnUrlChange}
-      />
-
-      <TvDelay
-        seconds={latencySeconds}
-        saved={latencySaved}
-        onChange={setLatencySeconds}
-        onSave={handleSetLatency}
-      />
-
-      <GameList
-        games={games}
-        loading={loading}
-        errorMsg={errorMsg}
-        selectedGame={selectedGame}
-        onSelect={handleSelectGame}
-      />
-
-      <ScheduleCalendar gameCounts={gameCounts} loading={calendarLoading} />
     </div>
   )
 }
