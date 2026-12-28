@@ -28,7 +28,7 @@ describe("fetchJsonFromCandidates", () => {
     fetchMock.mockResolvedValue(new Response('{"ok":1}'))
     expect(await fetchJsonFromCandidates(urls)).toEqual({ ok: 1 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store" })
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-cache" })
   })
 
   it.each([

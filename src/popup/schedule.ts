@@ -16,7 +16,7 @@ export const fetchScheduleJson = async () => {
   for (const url of urls) {
     try {
       const response = await fetch(url, {
-        cache: "no-store",
+        cache: "no-cache",
         headers: { Accept: "application/json" }
       })
 
@@ -45,7 +45,7 @@ export const fetchLeagueScheduleJsonDirectly =
     for (const url of LEAGUE_SCHEDULE_URLS) {
       try {
         const res = await fetch(url, {
-          cache: "no-store",
+          cache: "no-cache",
           headers: { Accept: "application/json" }
         })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
