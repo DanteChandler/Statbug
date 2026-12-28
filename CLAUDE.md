@@ -21,13 +21,31 @@ npm run dev        # watch build -> build/chrome-mv3-dev
 npm run build      # production build -> build/chrome-mv3-prod
 npm run package    # zip the production build -> build/chrome-mv3-prod.zip
 
-npx tsc --noEmit --incremental false     # type check without touching tsconfig.tsbuildinfo
+npm run typecheck  # type check without touching tsconfig.tsbuildinfo
+npm test           # all tests once
+npm run test:watch # rerun tests on change
+npx vitest run tests/matcher.test.ts     # one test file
+
 npx prettier --check "*.ts" "*.tsx"      # format check
 ```
 
 To load it: `chrome://extensions` > Developer mode > Load unpacked > select the build folder. After reloading the extension, refresh any tab that was already open so it gets the new content script.
 
-There is no test suite, test runner or linter. Verify changes with the type check plus the simulator. `delay.ts`, `format.ts`, `fantasy.ts` and `matcher.ts` have no `chrome.*` calls, so they are the easiest places to add unit tests.
+There is no linter. CI (`.github/workflows/ci.yml`) runs the type check, tests and build on pull requests and on pushes to `main` and `dev`.
+
+## Testing
+
+Tests use Vitest and live in `tests/`, named after the module they cover. Shared mocks and sample data are in `tests/helpers/`.
+
+- Run the type check and tests before every commit, and the build too when changing entry files, dependencies or the manifest.
+- New logic needs tests, including edge cases. Put it in a module without `chrome.*` or React where possible, and test it directly.
+- If a test exposes a bug, tell the user before changing behaviour. Never change a test just to match broken behaviour.
+- Record a confirmed bug that isn't fixed yet with `it.fails` and a `KNOWN BUG` comment. When fixing it, change `it.fails` to `it`. List them with `grep -rn "KNOWN BUG" tests`.
+- Tests must not use the network or the real clock. Mock `fetch`, and use `vi.useFakeTimers` for anything timed.
+- Render tests need `// @vitest-environment jsdom` as the first line.
+- `createChromeMock` (`tests/helpers/chrome.ts`) is an in-memory `chrome.*`. `bootBackground` (`tests/helpers/background.ts`) loads a fresh service worker with it.
+- The test timezone is US Eastern, but 12h or 24h time follows the machine's locale. Don't assert on one format.
+- Vite is pinned to 6.x because 7.x needs newer `@types/node` than the project uses.
 
 ## Architecture
 
@@ -36,14 +54,19 @@ There is no test suite, test runner or linter. Verify changes with the type chec
 | `background.ts` | Service worker: all polling, TV-delay buffers, tab targeting, message handling, simulator control |
 | `content.tsx` | Content script: root container, `StatbugBar` (top bar), worker keepalive |
 | `FantasySidebar.tsx` | Right-hand fantasy sidebar, mounted as a sibling of `StatbugBar` |
+| `stat-events.ts` | Which animations a new boxscore triggers, and what the 4th stat slot shows |
+| `overlay-layout.ts`, `overlay-clock.ts` | Top bar sizing and clock helpers |
 | `popup.tsx` | Popup: display mode, 4th stat, ESPN URL, TV delay, game list, calendar, simulator controls |
+| `nba-api.ts` | NBA.com URLs and the CDN -> S3 fallback fetch |
+| `boxscore.ts` | Builds the `UPDATE_BOXSCORE` message from NBA data |
+| `schedule.ts` | League schedule -> game counts by date |
 | `espn.ts` | ESPN roster fetch and parsing, ESPN team ID -> NBA tricode map |
 | `matcher.ts` | Name normalization, matching the ESPN roster to NBA games and boxscores |
 | `fantasy.ts` | FPTS formula, sidebar sort order, name abbreviation |
 | `delay.ts` | `pickDelayed`, the snapshot selection shared by both feeds |
 | `format.ts` | Minutes and clock formatting |
 | `settings.ts`, `types.ts` | Setting defaults, normalizers, ESPN URL parser; shared types |
-| `simulator.ts` | Offline game simulator |
+| `simulator.ts`, `simulator-script.ts` | Offline game simulator: timer, and the scripted steps and mock data |
 
 ### Data flow
 
@@ -68,7 +91,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
-- **Duplicated code:** `popup.tsx` has its own direct-fetch fallback and schedule parser that mirror `background.ts`. Change both together.
+- **Duplicated code:** `popup.tsx` has its own direct-fetch fallback that mirrors `nba-api.ts`. Change both together.
 
 ### Style
 
@@ -76,7 +99,7 @@ Prettier: no semicolons, double quotes, no trailing commas, sorted imports. Type
 
 ## Simulator
 
-`simulator.ts` plays a scripted LAL @ BOS 4th quarter, so the UI can be tested without live games or an ESPN account.
+The simulator plays a scripted LAL @ BOS 4th quarter, so the UI can be tested without live games or an ESPN account.
 
 1. Run `npm run dev` and load `build/chrome-mv3-dev`. The simulator card always shows in dev builds. In production builds, click the popup header 5 times to toggle it.
 2. Open a normal web page (not `chrome://` or the Chrome Web Store) and open the popup from that tab.
@@ -106,7 +129,7 @@ What it does not cover:
 - NBA and ESPN fetching, roster parsing and matching, and the TV delay. While it runs, real polling is paused and mock data is sent directly to the tab.
 - Turnover flashes and a 5th foul in the top bar, team bonus, substitutions, and pre-game or final states of the main game.
 
-To add a scenario, edit `applyStep` and `getClockAndPlay` for the main game, or `OTHER_LIVE_STEPS` and `getFantasySnapshot` for the sidebar. If you change the number of steps, update the `% 11` in `start`.
+To add a scenario, edit `simulator-script.ts`: `applySimStep` and `getClockAndPlay` for the main game, or `OTHER_LIVE_STEPS` and `buildSimFantasySnapshot` for the sidebar. If you change the number of steps, update `SIM_STEP_COUNT`.
 
 ## Other docs
 
