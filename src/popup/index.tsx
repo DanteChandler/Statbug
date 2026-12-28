@@ -244,6 +244,8 @@ export default function GameSelectorPopup() {
   }
 
   const handleSetDisplayMode = (mode: DisplayMode) => {
+    // Already off here. Sending it would turn off the overlay in another tab.
+    if (mode === "off" && displayMode === "off") return
     setDisplayMode(mode)
     if (chrome?.storage?.local) chrome.storage.local.set({ displayMode: mode })
     if (chrome?.runtime?.sendMessage)

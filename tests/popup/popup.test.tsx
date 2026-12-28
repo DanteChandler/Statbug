@@ -193,7 +193,7 @@ describe("settings", () => {
     ["Fantasy", "fantasy"],
     ["Both", "both"]
   ])("sets display mode %s on the active tab", async (name, mode) => {
-    await mount()
+    await mount({ displayMode: mode === "off" ? "statbug" : "off" })
     const modes = screen.getByRole("group", { name: "Display mode" })
     await click(within(modes).getByRole("button", { name }))
     expect(mock.store.displayMode).toBe(mode)
@@ -219,6 +219,9 @@ describe("settings", () => {
     // The overlay is on in another tab: show Off, but leave it running there
     await mount({ displayMode: "both" }, { GET_DISPLAY_MODE: { mode: "off" } })
     expect(pressed()).toEqual(["Off"])
+    // Clicking Off again must not turn it off over there either
+    const modes = screen.getByRole("group", { name: "Display mode" })
+    await click(within(modes).getByRole("button", { name: "Off" }))
     expect(mock.store.displayMode).toBe("both")
     expect(sent("SET_DISPLAY_MODE")).toEqual([])
   })
