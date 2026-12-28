@@ -1,15 +1,24 @@
 /* Color belongs to the teams: the game strips use team colors, everything else
    is slate and white. Red only ever means live or something went wrong. */
 :root {
-  --bg: #1b2130;
-  --well: #131824;
-  --raised: #283043;
-  --line: #364057;
+  --bg: #0d1220;
+  --well: #080b14;
+  --raised: #2a3550;
+  --line: #34405e;
   --text: #f3f5f9;
   --muted: #a7b0c3;
   --red: #ff6b6b;
   --scoreboard: "Bahnschrift", "DIN Condensed", "Avenir Next Condensed",
     "Roboto Condensed", "Arial Narrow", sans-serif;
+
+  /* Everything is lit from above */
+  --button-face: linear-gradient(#3a4768, #232d46);
+  --button-face-hover: linear-gradient(#485780, #2c3856);
+  --chosen-face: linear-gradient(#fff, #cbd4e8);
+  --raised-edge: inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 2px 5px rgb(0 0 0 / 0.45);
+  --sunken-edge: inset 0 2px 5px rgb(0 0 0 / 0.6),
+    0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 body {
@@ -24,7 +33,18 @@ body {
   width: 360px;
   height: 560px;
   overflow: hidden;
-  background: var(--bg);
+  /* The selected game's teams light the top corners */
+  background: radial-gradient(
+      300px 190px at 0 0,
+      color-mix(in srgb, var(--away, #3d5488) 75%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      300px 190px at 100% 0,
+      color-mix(in srgb, var(--home, #3d5488) 75%, transparent),
+      transparent
+    ),
+    linear-gradient(#1f2940, var(--bg) 60%);
   color: var(--text);
   font:
     13px/1.45 "Segoe UI",
@@ -90,7 +110,8 @@ body {
   display: flex;
   padding: 3px;
   border-radius: 8px;
-  background: var(--well);
+  background: rgb(8 11 20 / 0.75);
+  box-shadow: var(--sunken-edge);
 }
 
 .popup .segments button {
@@ -107,7 +128,8 @@ body {
 }
 
 .popup .segments button[aria-pressed="true"] {
-  background: var(--text);
+  background: var(--chosen-face);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
   color: var(--well);
 }
 
@@ -160,13 +182,18 @@ body {
 .popup .button {
   padding: 7px 14px;
   border-radius: 6px;
-  background: var(--raised);
+  background: var(--button-face);
+  box-shadow: var(--raised-edge);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .popup .button:hover {
-  background: var(--line);
+  background: var(--button-face-hover);
+}
+
+.popup .button:active {
+  box-shadow: var(--sunken-edge);
 }
 
 .popup .notice {
@@ -181,6 +208,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--well);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.6);
 }
 
 /* Games */
@@ -196,17 +224,19 @@ body {
   height: 46px;
   padding: 0;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--well);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
   text-align: left;
 }
 
 .popup .game:hover .game-status {
-  background: var(--raised);
+  background: var(--button-face);
 }
 
 .popup .game[aria-pressed="true"] {
   outline: 2px solid var(--text);
+  box-shadow: 0 0 18px rgb(255 255 255 / 0.28);
 }
 
 .popup .game[aria-pressed="true"]:focus-visible {
@@ -214,7 +244,7 @@ body {
 }
 
 .popup .game[aria-pressed="true"] .game-status {
-  background: var(--text);
+  background: var(--chosen-face);
   color: var(--well);
 }
 
@@ -223,6 +253,17 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 10px;
+  /* Glass over the team color: bright top edge, shine, darker base */
+  background-image: linear-gradient(
+    rgb(255 255 255 / 0.24),
+    rgb(255 255 255 / 0.05) 50%,
+    rgb(0 0 0 / 0.05) 50%,
+    rgb(0 0 0 / 0.32)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset -1px 0 0 rgb(0 0 0 / 0.35);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
   color: #fff;
   font: 700 20px/1 var(--scoreboard);
   font-stretch: 75%;
@@ -242,6 +283,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  background: linear-gradient(#1f2840, #111728);
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -257,7 +299,8 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #e5383b;
+  background: #ff3b3f;
+  box-shadow: 0 0 6px #ff3b3f;
 }
 
 /* TV delay, pinned under the games */
@@ -267,6 +310,7 @@ body {
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid var(--line);
+  background: linear-gradient(#1c2439, #131a2b);
 }
 
 .delay label {
@@ -349,12 +393,14 @@ body {
 }
 
 .day.has-games {
-  background: var(--raised);
+  background: linear-gradient(#2f3b58, #1f2840);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
   color: var(--text);
 }
 
 .day.today {
-  background: var(--text);
+  background: var(--chosen-face);
+  box-shadow: 0 0 14px rgb(255 255 255 / 0.25);
   color: var(--well);
   font-weight: 600;
 }

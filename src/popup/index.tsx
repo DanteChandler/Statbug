@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 
+import { NBA_COLORS } from "~overlay/team-colors"
 import {
   normalizeDisplayMode,
   normalizeFourthStatMode,
@@ -293,8 +294,14 @@ export default function GameSelectorPopup() {
   const needsEspnTeam =
     (displayMode === "fantasy" || displayMode === "both") && !espnConfig
 
+  const shownGame = games.find((game) => game.gameId === selectedGame)
+  const teamLights = shownGame && {
+    "--away": NBA_COLORS[shownGame.awayTeam.teamTricode],
+    "--home": NBA_COLORS[shownGame.homeTeam.teamTricode]
+  }
+
   return (
-    <div className="popup">
+    <div className="popup" style={teamLights as CSSProperties}>
       <div className="top">
         {/* 5 clicks on the header toggle developer mode */}
         <div className="header" onClick={handleHeaderClick}>

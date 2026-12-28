@@ -13,7 +13,7 @@ const Team = ({
 }) => (
   <span
     className="team"
-    style={{ background: NBA_COLORS[team.teamTricode] ?? "#364057" }}>
+    style={{ backgroundColor: NBA_COLORS[team.teamTricode] ?? "#364057" }}>
     <span>{team.teamTricode}</span>
     {score !== undefined && (
       <span className={lost ? "score lost" : "score"}>{score}</span>
