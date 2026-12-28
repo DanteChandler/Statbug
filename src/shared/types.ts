@@ -12,6 +12,8 @@ export type EspnConfig = {
 export type Settings = {
   displayMode: DisplayMode
   fourthStatMode: FourthStatMode
+  // Fire and frost for hot and cold streaks in the top bar
+  streakEffects: boolean
   espnLeagueUrl: string
   espnConfig: EspnConfig | null
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import {
   normalizeDisplayMode,
   normalizeFourthStatMode,
+  normalizeStreakEffects,
   parseEspnLeagueUrl,
   setSetting
 } from "~shared/settings"
@@ -19,6 +20,7 @@ import { GameList } from "./components/GameList"
 import { ScheduleCalendar } from "./components/ScheduleCalendar"
 import { Scoreboard } from "./components/Scoreboard"
 import { SimulatorCard } from "./components/SimulatorCard"
+import { StreakSetting } from "./components/StreakSetting"
 import { TvDelay } from "./components/TvDelay"
 import { fetchLeagueScheduleJsonDirectly, fetchScheduleJson } from "./schedule"
 
@@ -43,6 +45,7 @@ export default function GameSelectorPopup() {
   const [latencySaved, setLatencySaved] = useState(false)
   const [displayMode, setDisplayMode] = useState<DisplayMode>("statbug")
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
+  const [streakEffects, setStreakEffects] = useState(true)
   const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
   const [espnConfig, setEspnConfig] = useState<EspnConfig | null>(null)
   const [leagueSchedule, setLeagueSchedule] = useState<LeagueSchedule>({})
@@ -164,10 +167,12 @@ export default function GameSelectorPopup() {
             "delaySeconds",
             "displayMode",
             "fourthStatMode",
+            "streakEffects",
             "espnLeagueUrl",
             "espnConfig"
           ],
           (result) => {
+            setStreakEffects(normalizeStreakEffects(result.streakEffects))
             if (result.fourthStatMode)
               setFourthStatMode(normalizeFourthStatMode(result.fourthStatMode))
             if (typeof result.espnLeagueUrl === "string")
@@ -247,6 +252,11 @@ export default function GameSelectorPopup() {
   const handleSetFourthStatMode = (mode: FourthStatMode) => {
     setFourthStatMode(mode)
     setSetting("fourthStatMode", mode)
+  }
+
+  const handleSetStreakEffects = (enabled: boolean) => {
+    setStreakEffects(enabled)
+    setSetting("streakEffects", enabled)
   }
 
   const handleEspnUrlChange = (url: string) => {
@@ -376,12 +386,18 @@ export default function GameSelectorPopup() {
       </div>
 
       {tab === "games" && (
-        <TvDelay
-          seconds={latencySeconds}
-          saved={latencySaved}
-          onChange={setLatencySeconds}
-          onSave={handleSetLatency}
-        />
+        <>
+          <StreakSetting
+            enabled={streakEffects}
+            onChange={handleSetStreakEffects}
+          />
+          <TvDelay
+            seconds={latencySeconds}
+            saved={latencySaved}
+            onChange={setLatencySeconds}
+            onSave={handleSetLatency}
+          />
+        </>
       )}
     </div>
   )

@@ -193,7 +193,8 @@ describe("settings", () => {
     ["Both", "both"]
   ])("sets display mode %s on the active tab", async (name, mode) => {
     await mount()
-    await click(screen.getByRole("button", { name }))
+    const modes = screen.getByRole("group", { name: "Display mode" })
+    await click(within(modes).getByRole("button", { name }))
     expect(mock.store.displayMode).toBe(mode)
     expect(sent("SET_DISPLAY_MODE")).toEqual([
       { type: "SET_DISPLAY_MODE", mode, tabId: 1 }
@@ -205,6 +206,23 @@ describe("settings", () => {
     await openTab("Fantasy")
     await click(screen.getByRole("button", { name: "Fantasy points" }))
     expect(mock.store.fourthStatMode).toBe("fpts")
+  })
+
+  it("turns streak effects off and on, and remembers it", async () => {
+    await mount()
+    const button = (name: string) =>
+      within(screen.getByRole("group", { name: "Streak effects" })).getByRole(
+        "button",
+        { name }
+      )
+    expect(button("On").getAttribute("aria-pressed")).toBe("true")
+    await click(button("Off"))
+    expect(mock.store.streakEffects).toBe(false)
+    cleanup()
+    await mount({ streakEffects: false })
+    expect(button("Off").getAttribute("aria-pressed")).toBe("true")
+    await click(button("On"))
+    expect(mock.store.streakEffects).toBe(true)
   })
 
   it("parses, saves and clears the ESPN URL", async () => {
