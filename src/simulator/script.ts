@@ -4,6 +4,7 @@
 import { formatLive, formatTipoff } from "~fantasy/matcher"
 import { calculateEspnFantasyPoints } from "~fantasy/scoring"
 import { parseIsoClockSeconds } from "~nba/format"
+import { getStreaks } from "~nba/streaks"
 import type { FantasyPlayer, FantasySnapshot } from "~shared/types"
 
 export interface SimPlayer {
@@ -414,7 +415,7 @@ const localDateKey = () => {
 }
 
 // Steps in one loop. Step 0 resets everything.
-export const SIM_STEP_COUNT = 11
+export const SIM_STEP_COUNT = 19
 
 export const createSimState = () => ({
   lalPlayers: createInitialLalPlayers(),
@@ -423,7 +424,9 @@ export const createSimState = () => ({
   lalScore: 102,
   bosScore: 104,
   lalFouls: 3,
-  bosFouls: 3
+  bosFouls: 3,
+  // Shots so far, in the NBA's play-by-play format, for the streaks
+  actions: [] as any[]
 })
 
 export type SimState = ReturnType<typeof createSimState>
@@ -432,66 +435,153 @@ const getClockAndPlay = (step: number): { clock: string; play: string } => {
   switch (step) {
     case 1:
       return {
-        clock: "PT02M38.00S",
+        clock: "PT08M38.00S",
         play: "L. James makes 26' 3PT pullup jump shot (31 PTS)"
       }
     case 2:
       return {
-        clock: "PT02M24.00S",
+        clock: "PT08M24.00S",
         play: "A. Davis defensive rebound (13 REB)"
       }
     case 3:
       return {
-        clock: "PT02M15.00S",
+        clock: "PT08M15.00S",
         play: "A. Davis 2' cutting alley-oop dunk, assist by A. Reaves (6 AST)"
       }
     case 4:
       return {
-        clock: "PT02M01.00S",
+        clock: "PT08M01.00S",
         play: "D. White steals ball from D. Russell, converts fastbreak layup (17 PTS)"
       }
     case 5:
       return {
-        clock: "PT01M48.00S",
+        clock: "PT07M48.00S",
         play: "R. Hachimura shooting foul on J. Brown"
       }
     case 6:
       return {
-        clock: "PT01M48.00S",
+        clock: "PT07M48.00S",
         play: "J. Brown makes free throw 2 of 2 (27 PTS)"
       }
     case 7:
       return {
-        clock: "PT01M32.00S",
+        clock: "PT07M32.00S",
         play: "K. Porzingis blocks D. Russell 12' driving floating jump shot"
       }
     case 8:
       return {
-        clock: "PT01M18.00S",
+        clock: "PT07M18.00S",
         play: "J. Tatum makes 24' 3PT jump shot from corner, assist by J. Holiday (7 AST)"
       }
     case 9:
       return {
-        clock: "PT01M04.00S",
+        clock: "PT07M04.00S",
         play: "J. Brown personal foul (4th personal foul - foul trouble!)"
       }
     case 10:
       return {
-        clock: "PT01M04.00S",
+        clock: "PT07M04.00S",
         play: "L. James makes free throw 2 of 2 (33 PTS)"
+      }
+    case 11:
+      return {
+        clock: "PT06M40.00S",
+        play: "L. James makes 27' 3PT step back jump shot (36 PTS)"
+      }
+    case 12:
+      return {
+        clock: "PT06M15.00S",
+        play: "L. James makes 25' 3PT pullup jump shot (39 PTS)"
+      }
+    case 13:
+      return {
+        clock: "PT05M50.00S",
+        play: "A. Davis makes 1' putback dunk (28 PTS)"
+      }
+    case 14:
+      return {
+        clock: "PT05M30.00S",
+        play: "J. Tatum misses 26' 3PT step back jump shot"
+      }
+    case 15:
+      return {
+        clock: "PT05M05.00S",
+        play: "A. Davis makes 5' hook shot (30 PTS)"
+      }
+    case 16:
+      return {
+        clock: "PT04M45.00S",
+        play: "J. Brown makes 24' 3PT jump shot (30 PTS)"
+      }
+    case 17:
+      return {
+        clock: "PT03M30.00S",
+        play: "R. Hachimura misses 16' fadeaway jump shot"
+      }
+    case 18:
+      return {
+        clock: "PT02M00.00S",
+        play: "J. Holiday makes 8' floating jump shot (15 PTS)"
       }
     default:
       return {
-        clock: "PT02M45.00S",
-        play: "4th Quarter - 2:45 remaining (LAL vs. BOS Live Simulation)"
+        clock: "PT08M45.00S",
+        play: "4th Quarter - 8:45 remaining (LAL vs. BOS Live Simulation)"
       }
   }
+}
+
+type Shot = "2pt" | "3pt" | "freethrow"
+
+// Adds a shot to the player's stats, the score and the play-by-play
+const shoot = (
+  state: SimState,
+  step: number,
+  playerId: string,
+  actionType: Shot,
+  made = true
+) => {
+  const isLal = state.lalPlayers.some((p) => p.id === playerId)
+  const p = (isLal ? state.lalPlayers : state.bosPlayers).find(
+    (player) => player.id === playerId
+  )!
+  const points = !made ? 0 : { "2pt": 2, "3pt": 3, freethrow: 1 }[actionType]
+  const count = made ? 1 : 0
+
+  p.pts += points
+  if (actionType === "freethrow") {
+    p.fta += 1
+    p.ftm += count
+  } else {
+    p.fga += 1
+    p.fgm += count
+    if (actionType === "3pt") {
+      p.tpa += 1
+      p.tpm += count
+    }
+  }
+  if (isLal) state.lalScore += points
+  else state.bosScore += points
+
+  state.actions.push({
+    orderNumber: state.actions.length,
+    period: 4,
+    clock: getClockAndPlay(step).clock,
+    teamTricode: isLal ? "LAL" : "BOS",
+    personId: playerId,
+    actionType,
+    shotResult: made ? "Made" : "Missed"
+  })
 }
 
 // Advances `state` in place to the given step
 export const applySimStep = (state: SimState, step: number): void => {
   const lal = (id: string) => state.lalPlayers.find((p) => p.id === id)!
   const bos = (id: string) => state.bosPlayers.find((p) => p.id === id)!
+  const score = (id: string, type: Shot) => shoot(state, step, id, type)
+  const miss = (id: string, type: Shot, times = 1) => {
+    for (let i = 0; i < times; i++) shoot(state, step, id, type, false)
+  }
 
   switch (step) {
     case 0:
@@ -500,13 +590,7 @@ export const applySimStep = (state: SimState, step: number): void => {
 
     // Step 1: LeBron 3PT (Scoring animation)
     case 1: {
-      const p = lal("2544")
-      p.pts += 3
-      p.tpm += 1
-      p.tpa += 1
-      p.fgm += 1
-      p.fga += 1
-      state.lalScore += 3
+      score("2544", "3pt")
       break
     }
 
@@ -520,12 +604,8 @@ export const applySimStep = (state: SimState, step: number): void => {
     // Step 3: Austin Reaves assist -> Anthony Davis dunk (Blue assist + green scorer)
     case 3: {
       const reaves = lal("1630559")
-      const davis = lal("203076")
       reaves.ast += 1
-      davis.pts += 2
-      davis.fgm += 1
-      davis.fga += 1
-      state.lalScore += 2
+      score("203076", "2pt")
       break
     }
 
@@ -533,10 +613,7 @@ export const applySimStep = (state: SimState, step: number): void => {
     case 4: {
       const white = bos("1628401")
       white.stl += 1
-      white.pts += 2
-      white.fgm += 1
-      white.fga += 1
-      state.bosScore += 2
+      score("1628401", "2pt")
       break
     }
 
@@ -550,11 +627,8 @@ export const applySimStep = (state: SimState, step: number): void => {
 
     // Step 6: Jaylen Brown 2 FTs (Scorer flash)
     case 6: {
-      const brown = bos("1627759")
-      brown.pts += 2
-      brown.ftm += 2
-      brown.fta += 2
-      state.bosScore += 2
+      score("1627759", "freethrow")
+      score("1627759", "freethrow")
       break
     }
 
@@ -568,15 +642,9 @@ export const applySimStep = (state: SimState, step: number): void => {
     // Step 8: Jrue Holiday rebound + assist -> Tatum corner 3PT
     case 8: {
       const holiday = bos("201950")
-      const tatum = bos("1628369")
       holiday.reb += 1
       holiday.ast += 1
-      tatum.pts += 3
-      tatum.tpm += 1
-      tatum.tpa += 1
-      tatum.fgm += 1
-      tatum.fga += 1
-      state.bosScore += 3
+      score("1628369", "3pt")
       break
     }
 
@@ -590,11 +658,65 @@ export const applySimStep = (state: SimState, step: number): void => {
 
     // Step 10: LeBron James makes 2 free throws
     case 10: {
-      const lebron = lal("2544")
-      lebron.pts += 2
-      lebron.ftm += 2
-      lebron.fta += 2
-      state.lalScore += 2
+      score("2544", "freethrow")
+      score("2544", "freethrow")
+      break
+    }
+
+    // Steps 11 to 15: the Lakers go on a 15-0 run while Tatum goes cold.
+    // Step 11: LeBron 3PT (5-0)
+    case 11: {
+      miss("1628369", "3pt")
+      score("2544", "3pt")
+      break
+    }
+
+    // Step 12: LeBron's third basket in 3 minutes (LeBron hot, 8-0 warm-up)
+    case 12: {
+      miss("1628369", "2pt")
+      score("2544", "3pt")
+      break
+    }
+
+    // Step 13: Davis dunk (10-0, Lakers on fire)
+    case 13: {
+      miss("1628369", "2pt")
+      score("203076", "2pt")
+      break
+    }
+
+    // Step 14: Reaves 3PT (13-0), then Tatum's 5th straight miss (Tatum cold)
+    case 14: {
+      miss("1628369", "2pt")
+      score("1630559", "3pt")
+      miss("1628369", "3pt")
+      break
+    }
+
+    // Step 15: LeBron misses and cools off, Davis scores (15-0, second milestone)
+    case 15: {
+      miss("2544", "2pt")
+      score("203076", "2pt")
+      break
+    }
+
+    // Step 16: Brown 3PT ends the run
+    case 16: {
+      score("1627759", "3pt")
+      break
+    }
+
+    // Step 17: seven straight Lakers misses (Lakers cold)
+    case 17: {
+      miss("1626156", "3pt", 3)
+      miss("1629060", "2pt", 4)
+      break
+    }
+
+    // Step 18: ten straight misses, and no Lakers points for 3 minutes
+    case 18: {
+      miss("1630559", "2pt", 3)
+      score("201950", "2pt")
       break
     }
   }
@@ -682,8 +804,8 @@ export const buildSimFantasySnapshot = (
     )
 
   const finalLine = (l: Partial<SimLine>) => line(l)
-  const otSeconds = Math.max(0, 45 - 4 * step)
-  const q3Seconds = Math.max(0, 402 - 30 * step)
+  const otSeconds = Math.max(0, 45 - 2 * step)
+  const q3Seconds = Math.max(0, 402 - 20 * step)
 
   // Deliberately unsorted: the sidebar's own sorting is what's under test
   const players: FantasyPlayer[] = [
@@ -789,6 +911,15 @@ export const buildSimFantasySnapshot = (
   }
 }
 
+// Both teams scored just before the script starts, so neither begins cold
+const OPENING_BASKET = {
+  orderNumber: -1,
+  period: 4,
+  clock: "PT08M50.00S",
+  actionType: "2pt",
+  shotResult: "Made"
+}
+
 // UPDATE_BOXSCORE message for the main LAL @ BOS game
 export const buildSimPayload = (state: SimState, step: number): any => {
   const clockInfo = getClockAndPlay(step)
@@ -801,6 +932,15 @@ export const buildSimPayload = (state: SimState, step: number): any => {
     latestPlay: clockInfo.play,
     latestPlayClock: clockInfo.clock,
     latestPlayPeriod: 4,
+    streaks: getStreaks(
+      [
+        { ...OPENING_BASKET, teamTricode: "LAL" },
+        { ...OPENING_BASKET, teamTricode: "BOS" },
+        ...state.actions
+      ],
+      "LAL",
+      "BOS"
+    ),
     awayTeam: {
       score: state.lalScore,
       tricode: "LAL",
