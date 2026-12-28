@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 import {
+  currentEspnSeason,
   DEFAULT_SETTINGS,
   getSettings,
   normalizeDisplayMode,
@@ -47,6 +48,14 @@ describe("parseEspnLeagueUrl", () => {
     expect(parseEspnLeagueUrl(url)).toEqual(config)
   })
 
+  it.each(["", "&seasonId="])("leaves out a missing season (%j)", (suffix) => {
+    expect(
+      parseEspnLeagueUrl(
+        `https://fantasy.espn.com/basketball/team?leagueId=123456&teamId=1${suffix}`
+      )
+    ).toEqual({ leagueId: "123456", teamId: 1 })
+  })
+
   it.each([
     ["", "empty"],
     ["not a url", "not a URL"],
@@ -55,7 +64,10 @@ describe("parseEspnLeagueUrl", () => {
     [`https://espn.com.evil.test/team?${query}`, "ESPN as a subdomain"],
     ["https://fantasy.espn.com/team?teamId=1&seasonId=2027", "no league"],
     ["https://fantasy.espn.com/team?leagueId=1&seasonId=2027", "no team"],
-    ["https://fantasy.espn.com/team?leagueId=1&teamId=1", "no season"],
+    [
+      "https://fantasy.espn.com/team?leagueId=1&teamId=1&seasonId=abc",
+      "non-numeric season"
+    ],
     [
       "https://fantasy.espn.com/team?leagueId=abc&teamId=1&seasonId=2027",
       "non-numeric league"
@@ -70,6 +82,18 @@ describe("parseEspnLeagueUrl", () => {
     ]
   ])("rejects %j (%s)", (url) => {
     expect(parseEspnLeagueUrl(url)).toBeNull()
+  })
+})
+
+describe("currentEspnSeason", () => {
+  it.each([
+    [new Date(2026, 8, 30), 2026],
+    [new Date(2026, 9, 1), 2027],
+    [new Date(2026, 11, 31), 2027],
+    [new Date(2027, 0, 1), 2027],
+    [new Date(2027, 5, 15), 2027]
+  ])("on %s is %i", (now, season) => {
+    expect(currentEspnSeason(now)).toBe(season)
   })
 })
 

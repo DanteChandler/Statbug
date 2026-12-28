@@ -1,3 +1,4 @@
+import { currentEspnSeason } from "~shared/settings"
 import type { EspnConfig, EspnRosterEntry, FantasyStatus } from "~shared/types"
 
 // ESPN proTeamId -> NBA.com tricode. Using ids avoids ESPN/NBA tricode
@@ -41,7 +42,11 @@ export const IR_SLOTS = new Set([13, 14])
 
 let loggedRosterShape = false
 
-export const buildRosterUrl = ({ seasonId, leagueId, teamId }: EspnConfig) =>
+export const buildRosterUrl = ({
+  seasonId = currentEspnSeason(),
+  leagueId,
+  teamId
+}: EspnConfig) =>
   `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${seasonId}/segments/0/leagues/${leagueId}?forTeamId=${teamId}&view=mRoster`
 
 // Error carrying a status the UI/background can surface.

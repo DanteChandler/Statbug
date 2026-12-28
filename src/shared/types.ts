@@ -5,7 +5,8 @@ export type FourthStatMode = "fouls" | "fpts"
 export type EspnConfig = {
   leagueId: string
   teamId: number
-  seasonId: number
+  // Absent when the team URL has none: ESPN omits it for the current season
+  seasonId?: number
 }
 
 export type Settings = {

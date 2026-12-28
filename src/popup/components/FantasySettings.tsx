@@ -1,3 +1,4 @@
+import { currentEspnSeason } from "~shared/settings"
 import type { EspnConfig, FourthStatMode } from "~shared/types"
 
 const fourthStatButtons: { label: string; value: FourthStatMode }[] = [
@@ -85,8 +86,8 @@ export const FantasySettings = ({
             color: espnConfig ? "#00ff00" : "#ff4757"
           }}>
           {espnConfig
-            ? `✓ League ${espnConfig.leagueId} · Team ${espnConfig.teamId} · Season ${espnConfig.seasonId}`
-            : "Invalid URL: needs leagueId, teamId and seasonId."}
+            ? `✓ League ${espnConfig.leagueId} · Team ${espnConfig.teamId} · Season ${espnConfig.seasonId ?? currentEspnSeason()}`
+            : "Invalid URL: needs leagueId and teamId."}
         </div>
       )}
     </div>

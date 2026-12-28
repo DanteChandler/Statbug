@@ -119,6 +119,17 @@ describe("fetchEspnRoster", () => {
     expect(url.searchParams.get("view")).toBe("mRoster")
   })
 
+  it("requests the current season when the config has none", () => {
+    vi.useFakeTimers({ now: new Date(2027, 10, 5) })
+    try {
+      expect(buildRosterUrl({ leagueId: "123", teamId: 4 })).toContain(
+        "/seasons/2028/"
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("sends cookies, bypasses the cache and parses the roster", async () => {
     const fetchMock = respondWith(JSON.stringify(league([entry(0, "Starter")])))
     const roster = await fetchEspnRoster(config)

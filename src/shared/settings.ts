@@ -22,16 +22,24 @@ export const normalizeFourthStatMode = (mode: unknown): FourthStatMode => {
     : DEFAULT_SETTINGS.fourthStatMode
 }
 
-// Parses e.g. https://fantasy.espn.com/basketball/team?leagueId=123456&teamId=1&seasonId=2027
+// ESPN names a season after the year it ends in, so 2026-27 is 2027. Switches
+// to the new season on October 1, before the first games.
+export const currentEspnSeason = (now = new Date()): number =>
+  now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear()
+
+// Parses e.g. https://fantasy.espn.com/basketball/team?leagueId=123456&teamId=1
+// with an optional &seasonId=2027
 export const parseEspnLeagueUrl = (url: string): EspnConfig | null => {
   try {
     const parsed = new URL(url.trim())
     if (!/(^|\.)espn\.com$/i.test(parsed.hostname)) return null
     const leagueId = parsed.searchParams.get("leagueId")?.trim() ?? ""
     const teamId = Number(parsed.searchParams.get("teamId"))
-    const seasonId = Number(parsed.searchParams.get("seasonId"))
+    const season = parsed.searchParams.get("seasonId")?.trim()
     if (!/^\d+$/.test(leagueId)) return null
     if (!Number.isInteger(teamId) || teamId <= 0) return null
+    if (!season) return { leagueId, teamId }
+    const seasonId = Number(season)
     if (!Number.isInteger(seasonId) || seasonId <= 0) return null
     return { leagueId, teamId, seasonId }
   } catch {

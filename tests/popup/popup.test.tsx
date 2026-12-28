@@ -154,6 +154,19 @@ describe("settings", () => {
     expect(screen.queryByText(/Invalid URL/)).toBeNull()
   })
 
+  it("accepts an ESPN URL without a season", async () => {
+    await mount()
+    await act(
+      async () =>
+        void fireEvent.change(
+          screen.getByPlaceholderText(/ESPN Fantasy team URL/),
+          { target: { value: TEAM_URL.replace("&seasonId=2027", "") } }
+        )
+    )
+    expect(screen.getByText("✓ League 123 · Team 4 · Season 2027")).toBeTruthy()
+    expect(mock.store.espnConfig).toEqual({ leagueId: "123", teamId: 4 })
+  })
+
   it("loads saved settings and sends a new TV delay", async () => {
     await mount({ delaySeconds: 12, espnLeagueUrl: TEAM_URL })
     const input = screen.getByRole<HTMLInputElement>("spinbutton")
