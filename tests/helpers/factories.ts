@@ -1,4 +1,4 @@
-import type { EspnRosterEntry, FantasyPlayer } from "~types"
+import type { EspnRosterEntry, FantasyPlayer } from "~shared/types"
 
 export const fantasyPlayer = (
   overrides: Partial<FantasyPlayer> = {}

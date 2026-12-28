@@ -1,15 +1,15 @@
 import type { PlasmoCSConfig, PlasmoGetRootContainer } from "plasmo"
 import { useEffect, useRef, useState } from "react"
 
-import { calculateEspnFantasyPoints } from "./fantasy"
-import FantasySidebar from "./FantasySidebar"
-import { formatMinutes } from "./format"
-import { clockToSeconds, formatPlayClock } from "./overlay-clock"
-import { getOverlayLayout } from "./overlay-layout"
-import { normalizeDisplayMode, normalizeFourthStatMode } from "./settings"
-import { detectStatChanges, getFourthStat } from "./stat-events"
-import type { SlotStat } from "./stat-events"
-import type { DisplayMode, FourthStatMode } from "./types"
+import FantasySidebar from "~fantasy/FantasySidebar"
+import { calculateEspnFantasyPoints } from "~fantasy/scoring"
+import { formatMinutes } from "~nba/format"
+import { clockToSeconds, formatPlayClock } from "~overlay/clock"
+import { getOverlayLayout } from "~overlay/layout"
+import { detectStatChanges, getFourthStat } from "~overlay/stat-events"
+import type { SlotStat } from "~overlay/stat-events"
+import { normalizeDisplayMode, normalizeFourthStatMode } from "~shared/settings"
+import type { DisplayMode, FourthStatMode } from "~shared/types"
 
 // Inject on regular websites so Statbug can overlay whichever streaming tab is selected.
 export const config: PlasmoCSConfig = {
