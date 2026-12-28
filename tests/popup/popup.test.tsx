@@ -95,6 +95,19 @@ describe("game list", () => {
     expect(screen.getByText("LAL")).toBeTruthy()
   })
 
+  it("tries S3 when the CDN returns invalid JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("cdn.nba.com")
+          ? new Response("<html>")
+          : json(scoreboard())
+      )
+    )
+    await mount({}, { FETCH_SCHEDULE: { success: false, error: "x" } })
+    expect(screen.getByText("LAL")).toBeTruthy()
+  })
+
   it("shows an error when every source fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
     await mount({}, { FETCH_SCHEDULE: undefined })

@@ -33,7 +33,8 @@ describe("fetchJsonFromCandidates", () => {
 
   it.each([
     ["an HTTP error", () => Promise.resolve(new Response("", { status: 403 }))],
-    ["a network error", () => Promise.reject(new Error("offline"))]
+    ["a network error", () => Promise.reject(new Error("offline"))],
+    ["invalid JSON", () => Promise.resolve(new Response("<html>"))]
   ])("tries the next URL after %s", async (_label, first) => {
     fetchMock
       .mockImplementationOnce(first)

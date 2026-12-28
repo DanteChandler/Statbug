@@ -41,7 +41,8 @@ export const fetchJsonFromCandidates = async (urls: string[]) => {
         throw new Error(`${res.status} ${res.statusText}`.trim())
       }
 
-      return res.json()
+      // Awaited so that invalid JSON also moves on to the next URL
+      return await res.json()
     } catch (err) {
       if (statuses.length < errors.length + 1) statuses.push(null)
       errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`)

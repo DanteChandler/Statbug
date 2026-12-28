@@ -23,7 +23,8 @@ export const fetchScheduleJson = async () => {
         throw new Error(`NBA API returned ${response.status}`)
       }
 
-      return response.json()
+      // Awaited so that invalid JSON also moves on to the next URL
+      return await response.json()
     } catch (err) {
       errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`)
     }

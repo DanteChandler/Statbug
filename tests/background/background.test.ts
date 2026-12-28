@@ -188,9 +188,7 @@ describe("selected game feed", () => {
     expect(sent("UPDATE_BOXSCORE")).toHaveLength(1)
   })
 
-  // KNOWN BUG: `return res.json()` is not awaited, so a parse error escapes
-  // the try block and the S3 fallback is never tried
-  it.fails("falls back to S3 when the CDN returns invalid JSON", async () => {
+  it("falls back to S3 when the CDN returns invalid JSON", async () => {
     const { sent } = await bootWatching({
       stored: watching,
       routes: { "cdn.nba.com": new Response("<html>"), ...liveRoutes() }
