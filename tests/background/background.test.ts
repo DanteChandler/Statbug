@@ -329,6 +329,23 @@ describe("schedule messages", () => {
     })
   })
 
+  it("gets the league schedule from S3 when the CDN refuses", async () => {
+    const { send } = await bootBackground({
+      routes: {
+        "cdn.nba.com": () => json({}, 403),
+        "amazonaws.com/NBA/staticData/scheduleLeagueV2_1.json": {
+          leagueSchedule: {
+            gameDates: [{ gameDate: "12/28/2026 00:00:00", games: [{}] }]
+          }
+        }
+      }
+    })
+    expect(await send({ type: "FETCH_LEAGUE_SCHEDULE" })).toEqual({
+      success: true,
+      schedule: { "2026-12-28": [{ away: "TBD", home: "TBD", startsAt: "" }] }
+    })
+  })
+
   it("counts and caches league games by date", async () => {
     const { send, store } = await bootBackground({
       routes: {
@@ -343,12 +360,13 @@ describe("schedule messages", () => {
         }
       }
     })
-    const counts = { "2027-01-05": 2, "2026-12-28": 0 }
+    const tbd = { away: "TBD", home: "TBD", startsAt: "" }
+    const schedule = { "2027-01-05": [tbd, tbd], "2026-12-28": [] }
     expect(await send({ type: "FETCH_LEAGUE_SCHEDULE" })).toEqual({
       success: true,
-      counts
+      schedule
     })
-    expect(store.leagueScheduleCounts).toEqual(counts)
+    expect(store.leagueSchedule).toEqual(schedule)
     expect(store.leagueScheduleFetchedAt).toBe(Date.now())
   })
 })

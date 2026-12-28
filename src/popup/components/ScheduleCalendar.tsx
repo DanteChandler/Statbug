@@ -1,209 +1,127 @@
 import { useState } from "react"
 
+import { teamName } from "~nba/teams"
+import type { LeagueSchedule } from "~shared/types"
+
+import { startTimeLabel } from "../game-status"
+import { TeamLogo } from "./TeamLogo"
+
 const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
-// Month view of how many NBA games are played each day
+const dateKeyOf = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+
+const countLabel = (count: number) =>
+  count === 1 ? "1 game" : `${count} games`
+
+// Month view of the NBA schedule; choosing a day lists its games
 export const ScheduleCalendar = ({
-  gameCounts,
-  loading
+  schedule,
+  loading,
+  failed
 }: {
-  gameCounts: Record<string, number>
+  schedule: LeagueSchedule
   loading: boolean
+  failed: boolean
 }) => {
-  const [calendarDate, setCalendarDate] = useState(() => new Date())
+  const [today] = useState(() => new Date())
+  // The month on show (always its first day), and the chosen day
+  const [month, setMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1)
+  )
+  const [chosen, setChosen] = useState(today)
 
-  const handlePrevMonth = () => {
-    setCalendarDate(
-      (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-    )
-  }
-
-  const handleNextMonth = () => {
-    setCalendarDate(
-      (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-    )
-  }
-
-  const calYear = calendarDate.getFullYear()
-  const calMonth = calendarDate.getMonth()
-  const monthName = calendarDate.toLocaleString("default", { month: "long" })
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate()
-  const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay()
-
-  const today = new Date()
-  const isCurrentMonthThisMonth =
-    today.getFullYear() === calYear && today.getMonth() === calMonth
-  const todayDate = today.getDate()
+  const year = month.getFullYear()
+  const monthIndex = month.getMonth()
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate()
+  const moveMonth = (by: number) => setMonth(new Date(year, monthIndex + by, 1))
+  const chosenGames = schedule[dateKeyOf(chosen)] ?? []
 
   return (
-    <div
-      style={{
-        marginTop: "20px",
-        borderTop: "1px solid #333",
-        paddingTop: "15px"
-      }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "12px"
-        }}>
-        <h2
-          style={{
-            margin: 0,
-            fontSize: "16px",
-            color: "white"
-          }}>
-          Schedule
-        </h2>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px"
-          }}>
-          <button
-            onClick={handlePrevMonth}
-            title="Previous Month"
-            style={{
-              backgroundColor: "#1a1a24",
-              color: "white",
-              border: "1px solid #333",
-              borderRadius: "4px",
-              padding: "4px 8px",
-              cursor: "pointer",
-              fontSize: "12px"
-            }}>
-            ◀
-          </button>
-          <span
-            style={{
-              fontWeight: "bold",
-              fontSize: "13px",
-              color: "#00ff00",
-              minWidth: "110px",
-              textAlign: "center"
-            }}>
-            {monthName} {calYear}
-          </span>
-          <button
-            onClick={handleNextMonth}
-            title="Next Month"
-            style={{
-              backgroundColor: "#1a1a24",
-              color: "white",
-              border: "1px solid #333",
-              borderRadius: "4px",
-              padding: "4px 8px",
-              cursor: "pointer",
-              fontSize: "12px"
-            }}>
-            ▶
-          </button>
-        </div>
+    <>
+      <div className="month">
+        <button
+          className="button"
+          onClick={() => moveMonth(-1)}
+          title="Previous Month">
+          ‹
+        </button>
+        <span>
+          {month.toLocaleString("default", { month: "long" })} {year}
+        </span>
+        <button
+          className="button"
+          onClick={() => moveMonth(1)}
+          title="Next Month">
+          ›
+        </button>
       </div>
 
       {loading ? (
-        <div
-          style={{
-            textAlign: "center",
-            color: "#888",
-            padding: "20px 0",
-            fontSize: "12px"
-          }}>
-          Loading calendar schedule...
-        </div>
+        <p className="muted">Loading schedule...</p>
+      ) : failed ? (
+        <p className="error">
+          Couldn't load the schedule from NBA.com. Close and reopen Statbug to
+          try again.
+        </p>
       ) : (
-        <div>
-          {/* Weekday headers */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(7, 1fr)",
-              gap: "3px",
-              textAlign: "center",
-              fontSize: "10px",
-              fontWeight: "bold",
-              color: "#888",
-              marginBottom: "6px"
-            }}>
+        <>
+          <div className="days">
             {weekDays.map((d) => (
-              <div key={d}>{d}</div>
+              <div key={d} className="weekday">
+                {d}
+              </div>
             ))}
-          </div>
-
-          {/* Days Grid */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(7, 1fr)",
-              gap: "3px"
-            }}>
             {/* Blank cells before day 1 */}
-            {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-              <div key={`blank-${i}`} style={{ height: "42px" }} />
+            {Array.from({ length: month.getDay() }).map((_, i) => (
+              <div key={`blank-${i}`} />
             ))}
-
-            {/* Day cells */}
             {Array.from({ length: daysInMonth }).map((_, i) => {
-              const dayNum = i + 1
-              const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`
-              const count = gameCounts[dateKey] || 0
-              const isToday = isCurrentMonthThisMonth && todayDate === dayNum
-
+              const date = new Date(year, monthIndex, i + 1)
+              const key = dateKeyOf(date)
+              const count = schedule[key]?.length ?? 0
+              const isToday = key === dateKeyOf(today)
               return (
-                <div
-                  key={dateKey}
-                  style={{
-                    height: "42px",
-                    backgroundColor: isToday
-                      ? "#1b2e1f"
-                      : count > 0
-                        ? "#142318"
-                        : "#14141c",
-                    border: isToday
-                      ? "1.5px solid #00ff00"
-                      : count > 0
-                        ? "1px solid #23482d"
-                        : "1px solid #252533",
-                    borderRadius: "4px",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: "2px",
-                    boxSizing: "border-box"
-                  }}>
-                  <span
-                    style={{
-                      fontSize: "10px",
-                      fontWeight: isToday ? "bold" : "normal",
-                      color: isToday ? "#00ff00" : count > 0 ? "#fff" : "#666",
-                      lineHeight: 1
-                    }}>
-                    {dayNum}
-                  </span>
-                  {count > 0 ? (
-                    <span
-                      style={{
-                        fontSize: "7.5px",
-                        color: "#00ff00",
-                        fontWeight: "bold",
-                        lineHeight: 1.1,
-                        marginTop: "3px",
-                        textAlign: "center",
-                        whiteSpace: "nowrap"
-                      }}>
-                      {count === 1 ? "1 game" : `${count} games`}
-                    </span>
-                  ) : null}
-                </div>
+                <button
+                  key={key}
+                  className={`day${count > 0 ? " has-games" : ""}${isToday ? " today" : ""}`}
+                  aria-pressed={key === dateKeyOf(chosen)}
+                  aria-current={isToday ? "date" : undefined}
+                  onClick={() => setChosen(date)}>
+                  <span>{i + 1}</span>
+                  {count > 0 && <small>{countLabel(count)}</small>}
+                </button>
               )
             })}
           </div>
-        </div>
+
+          <section className="day-games">
+            <h2>
+              {chosen.toLocaleDateString("default", {
+                weekday: "long",
+                month: "long",
+                day: "numeric"
+              })}
+            </h2>
+            {chosenGames.length === 0 ? (
+              <p className="muted">No games this day.</p>
+            ) : (
+              chosenGames.map((game) => (
+                <div key={`${game.away}-${game.home}`} className="scheduled">
+                  <TeamLogo tricode={game.away} size={20} />
+                  <span>{teamName(game.away)}</span>
+                  <span className="muted">at</span>
+                  <TeamLogo tricode={game.home} size={20} />
+                  <span>{teamName(game.home)}</span>
+                  <span className="status">
+                    {startTimeLabel(game.startsAt)}
+                  </span>
+                </div>
+              ))
+            )}
+          </section>
+        </>
       )}
-    </div>
+    </>
   )
 }

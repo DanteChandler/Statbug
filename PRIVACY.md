@@ -19,7 +19,7 @@ Statbug stores a small amount of data locally in Chrome storage:
 - Display mode, fourth stat slot choice, and whether the fantasy sidebar is collapsed
 - TV delay setting
 - Developer mode setting
-- A cached copy of NBA game counts by date, and when it was fetched
+- A cached copy of the NBA schedule (teams and start times), and when it was fetched
 - If you set up the fantasy sidebar: your ESPN team URL, the league ID, team ID and season taken from it, and the status of the last ESPN request (such as whether you need to sign in)
 
 This data is used only to make the extension work. Removing the extension deletes it.
@@ -36,7 +36,7 @@ ESPN handles these requests under its own privacy policy. If you do not set up t
 
 ## NBA Data
 
-Statbug fetches public NBA data, including scoreboards, box scores, play-by-play, schedules and player headshots, from:
+Statbug fetches public NBA data, including scoreboards, box scores, play-by-play, schedules, player headshots and team logos, from:
 
 - `cdn.nba.com`
 - `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com`

@@ -63,7 +63,7 @@ src/
 │   ├── tv-delay.ts        # current delay
 │   ├── request-headers.ts # declarativeNetRequest rule
 │   └── keepalive.ts       # port and alarm
-├── popup/                 # index.tsx (entry, state), schedule.ts, components/
+├── popup/                 # index.tsx (entry, state, tabs), style.css, schedule.ts, game-status.ts, components/
 ├── overlay/               # top bar
 │   ├── StatbugOverlay.tsx # bar + sidebar
 │   ├── StatbugBar.tsx     # layout and expand/collapse state
@@ -81,7 +81,8 @@ src/
 ├── nba/
 │   ├── api.ts             # URLs, CDN -> S3 fallback fetch
 │   ├── boxscore.ts        # builds the UPDATE_BOXSCORE message
-│   ├── schedule.ts        # league schedule -> game counts by date
+│   ├── teams.ts           # team names and logo URLs by tricode
+│   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
 ├── simulator/             # index.ts (timer), script.ts (steps, mock data)
 └── shared/                # delay.ts (pickDelayed), settings.ts, types.ts
@@ -116,11 +117,12 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats. Never match on surname alone; that can show a teammate's stats. If a player wrongly shows zeros because ESPN and NBA.com use different first names, add the pair to `src/fantasy/nicknames.ts`.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
+- **Spoilers:** with a TV delay set, the popup must not show live scores or clocks.
 - **Duplicated code:** `popup/schedule.ts` has a direct-fetch fallback that mirrors `nba/api.ts`. Change both together.
 
 ### Style
 
-Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. UI uses inline styles.
+Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. The overlays use inline styles; the popup uses `src/popup/style.css`. In the popup, team colors belong to the scoreboard at the top and red to live games and errors; the rest is neutral.
 
 ## Simulator
 

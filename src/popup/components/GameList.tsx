@@ -1,104 +1,76 @@
-// Today's games, to choose the one the top bar follows
+import { teamName } from "~nba/teams"
+
+import { gameScores, gameStatusLabel } from "../game-status"
+import { TeamLogo } from "./TeamLogo"
+
+const TeamRow = ({
+  tricode,
+  score,
+  lost
+}: {
+  tricode: string
+  score?: number
+  lost: boolean
+}) => (
+  <span className={lost ? "team lost" : "team"}>
+    <TeamLogo tricode={tricode} size={24} />
+    <span>{teamName(tricode)}</span>
+    {score !== undefined && <span className="score">{score}</span>}
+  </span>
+)
+
+// Today's other games, to choose the one the top bar follows
 export const GameList = ({
   games,
   loading,
   errorMsg,
   selectedGame,
+  hideLiveScores,
   onSelect
 }: {
   games: any[]
   loading: boolean
   errorMsg: string
   selectedGame: string
+  hideLiveScores: boolean
   onSelect: (gameId: string) => void
 }) => {
+  if (loading) return <p className="muted">Loading today's games...</p>
+  if (errorMsg) return <p className="error">{errorMsg}</p>
+  if (games.length === 0)
+    return <p className="muted">No games scheduled today.</p>
+
+  // The selected game is already on the scoreboard above
+  const others = games.filter((game) => game.gameId !== selectedGame)
+  if (others.length === 0) return <p className="muted">No other games today.</p>
   return (
-    <>
-      <h2
-        style={{
-          margin: "0 0 15px 0",
-          fontSize: "18px",
-          color: "white",
-          borderBottom: "1px solid #333",
-          paddingBottom: "10px"
-        }}>
-        Live Games
-      </h2>
-      {loading ? (
-        <div style={{ textAlign: "center", color: "#888", marginTop: "20px" }}>
-          Loading today's games...
-        </div>
-      ) : errorMsg ? (
-        <div
-          style={{ textAlign: "center", color: "#ff4757", marginTop: "20px" }}>
-          {errorMsg}
-        </div>
-      ) : games.length === 0 ? (
-        <div style={{ textAlign: "center", color: "#888", marginTop: "20px" }}>
-          No games scheduled today.
-        </div>
-      ) : (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-            maxHeight: "300px",
-            overflowY: "auto"
-          }}>
-          {games.map((game) => {
-            const isSelected = selectedGame === game.gameId
-            return (
-              <button
-                key={game.gameId}
-                onClick={() => onSelect(game.gameId)}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "12px",
-                  backgroundColor: isSelected
-                    ? "rgba(0, 255, 0, 0.1)"
-                    : "#1a1a24",
-                  border: isSelected
-                    ? "2px solid #00ff00"
-                    : "2px solid transparent",
-                  borderRadius: "8px",
-                  color: "white",
-                  cursor: "pointer",
-                  transition: "all 0.2s"
-                }}>
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "15px",
-                    alignItems: "center"
-                  }}>
-                  <span style={{ fontWeight: "bold", fontSize: "16px" }}>
-                    {game.awayTeam.teamTricode}
-                  </span>
-                  <span style={{ color: "#666", fontSize: "12px" }}>@</span>
-                  <span style={{ fontWeight: "bold", fontSize: "16px" }}>
-                    {game.homeTeam.teamTricode}
-                  </span>
-                </div>
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: isSelected ? "#00ff00" : "#888",
-                    fontWeight: "bold"
-                  }}>
-                  {game.gameStatus === 1
-                    ? "PRE"
-                    : game.gameStatus === 2
-                      ? "LIVE"
-                      : "FINAL"}
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </>
+    <div className="games">
+      {others.map((game) => {
+        const scores = gameScores(game, hideLiveScores)
+        const isFinal = game.gameStatus === 3
+        return (
+          <button
+            key={game.gameId}
+            className="game"
+            onClick={() => onSelect(game.gameId)}>
+            <span>
+              <TeamRow
+                tricode={game.awayTeam.teamTricode}
+                score={scores?.away}
+                lost={isFinal && !!scores && scores.away < scores.home}
+              />
+              <TeamRow
+                tricode={game.homeTeam.teamTricode}
+                score={scores?.home}
+                lost={isFinal && !!scores && scores.home < scores.away}
+              />
+            </span>
+            <span className={game.gameStatus === 2 ? "status live" : "status"}>
+              {gameStatusLabel(game, hideLiveScores)}
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }

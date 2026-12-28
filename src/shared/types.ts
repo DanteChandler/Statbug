@@ -86,3 +86,9 @@ export type FantasySnapshot = {
   // NBA.com scoreboard slate date ("YYYY-MM-DD"), shown in the sidebar header
   scoreboardDate?: string
 }
+
+// One game in the league schedule; `startsAt` is an ISO time, or "" if unknown
+export type ScheduledGame = { away: string; home: string; startsAt: string }
+
+// Games by US Eastern date, "YYYY-MM-DD"
+export type LeagueSchedule = Record<string, ScheduledGame[]>

@@ -6,18 +6,35 @@ import {
   parseEspnLeagueUrl,
   setSetting
 } from "~shared/settings"
-import type { DisplayMode, EspnConfig, FourthStatMode } from "~shared/types"
+import type {
+  DisplayMode,
+  EspnConfig,
+  FourthStatMode,
+  LeagueSchedule
+} from "~shared/types"
 
 import { DisplayModePicker } from "./components/DisplayModePicker"
 import { FantasySettings } from "./components/FantasySettings"
 import { GameList } from "./components/GameList"
 import { ScheduleCalendar } from "./components/ScheduleCalendar"
+import { Scoreboard } from "./components/Scoreboard"
 import { SimulatorCard } from "./components/SimulatorCard"
 import { TvDelay } from "./components/TvDelay"
 import { fetchLeagueScheduleJsonDirectly, fetchScheduleJson } from "./schedule"
 
+import "./style.css"
+
+type Tab = "games" | "fantasy" | "schedule"
+
+const tabs: { label: string; value: Tab }[] = [
+  { label: "Games", value: "games" },
+  { label: "Fantasy", value: "fantasy" },
+  { label: "Schedule", value: "schedule" }
+]
+
 export default function GameSelectorPopup() {
   // --- State Management ---
+  const [tab, setTab] = useState<Tab>("games")
   const [games, setGames] = useState<any[]>([])
   const [selectedGame, setSelectedGame] = useState<string>("")
   const [loading, setLoading] = useState(true)
@@ -28,8 +45,9 @@ export default function GameSelectorPopup() {
   const [fourthStatMode, setFourthStatMode] = useState<FourthStatMode>("fouls")
   const [espnLeagueUrl, setEspnLeagueUrl] = useState("")
   const [espnConfig, setEspnConfig] = useState<EspnConfig | null>(null)
-  const [gameCounts, setGameCounts] = useState<Record<string, number>>({})
+  const [leagueSchedule, setLeagueSchedule] = useState<LeagueSchedule>({})
   const [calendarLoading, setCalendarLoading] = useState(true)
+  const [calendarFailed, setCalendarFailed] = useState(false)
   const [isDevUnlocked, setIsDevUnlocked] = useState(false)
   const [isSimulating, setIsSimulating] = useState(false)
   const [headerClickCount, setHeaderClickCount] = useState(0)
@@ -87,15 +105,15 @@ export default function GameSelectorPopup() {
       const CACHE_TTL_MS = 24 * 60 * 60 * 1000
       if (chrome?.storage?.local) {
         chrome.storage.local.get(
-          ["leagueScheduleCounts", "leagueScheduleFetchedAt"],
+          ["leagueSchedule", "leagueScheduleFetchedAt"],
           (result) => {
             const hasValidCache =
-              result.leagueScheduleCounts &&
+              Object.keys(result.leagueSchedule ?? {}).length > 0 &&
               result.leagueScheduleFetchedAt &&
               Date.now() - result.leagueScheduleFetchedAt < CACHE_TTL_MS
 
             if (hasValidCache) {
-              setGameCounts(result.leagueScheduleCounts)
+              setLeagueSchedule(result.leagueSchedule)
               setCalendarLoading(false)
               return
             }
@@ -105,16 +123,17 @@ export default function GameSelectorPopup() {
               (response) => {
                 if (chrome.runtime.lastError || !response?.success) {
                   fetchLeagueScheduleJsonDirectly()
-                    .then((counts) => {
-                      setGameCounts(counts)
+                    .then((schedule) => {
+                      setLeagueSchedule(schedule)
                       setCalendarLoading(false)
                     })
                     .catch((err) => {
                       console.error("League schedule fetch failed:", err)
+                      setCalendarFailed(true)
                       setCalendarLoading(false)
                     })
                 } else {
-                  setGameCounts(response.counts)
+                  setLeagueSchedule(response.schedule)
                   setCalendarLoading(false)
                 }
               }
@@ -123,12 +142,13 @@ export default function GameSelectorPopup() {
         )
       } else {
         fetchLeagueScheduleJsonDirectly()
-          .then((counts) => {
-            setGameCounts(counts)
+          .then((schedule) => {
+            setLeagueSchedule(schedule)
             setCalendarLoading(false)
           })
           .catch((err) => {
             console.error("League schedule fetch failed:", err)
+            setCalendarFailed(true)
             setCalendarLoading(false)
           })
       }
@@ -279,89 +299,90 @@ export default function GameSelectorPopup() {
   const showDevControls =
     process.env.NODE_ENV === "development" || isDevUnlocked
 
+  const needsEspnTeam =
+    (displayMode === "fantasy" || displayMode === "both") && !espnConfig
+
   return (
-    <div
-      style={{
-        width: "320px",
-        maxHeight: "580px",
-        overflowY: "auto",
-        backgroundColor: "#0f0f14",
-        color: "white",
-        fontFamily: "sans-serif",
-        padding: "15px",
-        boxSizing: "border-box"
-      }}>
-      {/* HEADER WITH 5-CLICK SECRET TRIGGER */}
-      <div
-        onClick={handleHeaderClick}
-        title={showDevControls ? "Developer mode active" : undefined}
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "14px",
-          cursor: "pointer",
-          userSelect: "none"
-        }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "18px",
-            fontWeight: 900,
-            color: "#fff",
-            letterSpacing: "0.5px"
-          }}>
-          Statbug
-        </h1>
+    <div className="popup">
+      <Scoreboard
+        game={games.find((game) => game.gameId === selectedGame)}
+        hideLiveScores={latencySeconds > 0}
+        title={
+          // 5 clicks toggle developer mode
+          <div className="title" onClick={handleHeaderClick}>
+            <h1>Statbug</h1>
+            {showDevControls && <span>Developer mode</span>}
+          </div>
+        }
+      />
+      <div className="controls">
+        <DisplayModePicker mode={displayMode} onChange={handleSetDisplayMode} />
         {showDevControls && (
-          <span
-            style={{
-              fontSize: "10px",
-              backgroundColor: "rgba(0, 255, 0, 0.15)",
-              color: "#00ff00",
-              border: "1px solid #00ff00",
-              borderRadius: "4px",
-              padding: "2px 6px",
-              fontWeight: "bold"
-            }}>
-            DEV MODE
-          </span>
+          <SimulatorCard
+            running={isSimulating}
+            onToggle={handleToggleSimulation}
+          />
         )}
       </div>
 
-      {showDevControls && (
-        <SimulatorCard
-          running={isSimulating}
-          onToggle={handleToggleSimulation}
+      <div className="tabs" role="tablist">
+        {tabs.map(({ label, value }) => (
+          <button
+            key={value}
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel" role="tabpanel" key={tab}>
+        {tab === "games" && (
+          <>
+            {needsEspnTeam && (
+              <button
+                className="button notice"
+                onClick={() => setTab("fantasy")}>
+                Add your ESPN team to use the fantasy sidebar
+              </button>
+            )}
+            <GameList
+              games={games}
+              loading={loading}
+              errorMsg={errorMsg}
+              selectedGame={selectedGame}
+              hideLiveScores={latencySeconds > 0}
+              onSelect={handleSelectGame}
+            />
+          </>
+        )}
+        {tab === "fantasy" && (
+          <FantasySettings
+            fourthStatMode={fourthStatMode}
+            espnLeagueUrl={espnLeagueUrl}
+            espnConfig={espnConfig}
+            onFourthStatChange={handleSetFourthStatMode}
+            onLeagueUrlChange={handleEspnUrlChange}
+          />
+        )}
+        {tab === "schedule" && (
+          <ScheduleCalendar
+            schedule={leagueSchedule}
+            loading={calendarLoading}
+            failed={calendarFailed}
+          />
+        )}
+      </div>
+
+      {tab === "games" && (
+        <TvDelay
+          seconds={latencySeconds}
+          saved={latencySaved}
+          onChange={setLatencySeconds}
+          onSave={handleSetLatency}
         />
       )}
-
-      <DisplayModePicker mode={displayMode} onChange={handleSetDisplayMode} />
-
-      <FantasySettings
-        fourthStatMode={fourthStatMode}
-        espnLeagueUrl={espnLeagueUrl}
-        espnConfig={espnConfig}
-        onFourthStatChange={handleSetFourthStatMode}
-        onLeagueUrlChange={handleEspnUrlChange}
-      />
-
-      <TvDelay
-        seconds={latencySeconds}
-        saved={latencySaved}
-        onChange={setLatencySeconds}
-        onSave={handleSetLatency}
-      />
-
-      <GameList
-        games={games}
-        loading={loading}
-        errorMsg={errorMsg}
-        selectedGame={selectedGame}
-        onSelect={handleSelectGame}
-      />
-
-      <ScheduleCalendar gameCounts={gameCounts} loading={calendarLoading} />
     </div>
   )
 }

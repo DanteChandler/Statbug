@@ -5,7 +5,7 @@ import {
   leagueScheduleUrls,
   scoreboardUrls
 } from "~nba/api"
-import { parseLeagueScheduleCounts } from "~nba/schedule"
+import { parseLeagueSchedule } from "~nba/schedule"
 import { simulator } from "~simulator"
 
 import {
@@ -51,13 +51,13 @@ const sendSchedule = (sendResponse: Respond) => {
 const sendLeagueSchedule = (sendResponse: Respond) => {
   fetchJsonFromCandidates(leagueScheduleUrls())
     .then((data) => {
-      const counts = parseLeagueScheduleCounts(data)
+      const schedule = parseLeagueSchedule(data)
       const now = Date.now()
       chrome.storage.local.set({
-        leagueScheduleCounts: counts,
+        leagueSchedule: schedule,
         leagueScheduleFetchedAt: now
       })
-      sendResponse({ success: true, counts })
+      sendResponse({ success: true, schedule })
     })
     .catch((err) => {
       console.error("Background League Schedule Error:", err)

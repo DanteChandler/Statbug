@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import Popup from "~popup"
@@ -12,6 +19,12 @@ let mock: ReturnType<typeof createChromeMock>
 const TEAM_URL =
   "https://fantasy.espn.com/basketball/team?leagueId=123&teamId=4&seasonId=2027"
 
+const scheduled = (away: string, home: string) => ({
+  away,
+  home,
+  startsAt: "2026-12-29T00:30:00Z"
+})
+
 const mount = async (
   stored: Record<string, any> = {},
   replies: Record<string, any> = {}
@@ -21,7 +34,10 @@ const mount = async (
     FETCH_SCHEDULE: { success: true, data: scoreboard() },
     FETCH_LEAGUE_SCHEDULE: {
       success: true,
-      counts: { "2026-12-28": 1, "2027-01-02": 7 }
+      schedule: {
+        "2026-12-28": [scheduled("CHI", "ATL")],
+        "2027-01-02": Array(7).fill(scheduled("DEN", "PHX"))
+      }
     },
     GET_SIMULATION_STATUS: { running: false },
     ...replies
@@ -34,6 +50,7 @@ const mount = async (
   await act(async () => void render(<Popup />))
 }
 const click = (el: Element) => act(async () => void fireEvent.click(el))
+const openTab = (name: string) => click(screen.getByRole("tab", { name }))
 const sent = (type: string) =>
   mock.chrome.runtime.sendMessage.mock.calls
     .map(([m]) => m)
@@ -58,24 +75,26 @@ describe("game list", () => {
         FETCH_SCHEDULE: {
           success: true,
           data: scoreboard([
-            nbaGame(),
+            nbaGame({ gameStatusText: "" }),
             nbaGame({
               gameId: "G2",
               gameStatus: 1,
+              gameTimeUTC: undefined,
               homeTeam: { teamTricode: "DEN" }
             }),
             nbaGame({
               gameId: "G3",
               gameStatus: 3,
+              gameStatusText: "Final",
               homeTeam: { teamTricode: "PHX" }
             })
           ])
         }
       }
     )
-    for (const text of ["LAL", "LIVE", "PRE", "FINAL"])
+    for (const text of ["Lakers", "Live", "Upcoming", "Final"])
       expect(screen.getByText(text)).toBeTruthy()
-    await click(screen.getByText("DEN"))
+    await click(screen.getByText("Nuggets"))
     expect(mock.store.selectedGameId).toBe("G2")
     expect(sent("CHANGE_GAME")).toEqual([{ type: "CHANGE_GAME", gameId: "G2" }])
   })
@@ -92,7 +111,7 @@ describe("game list", () => {
     vi.stubGlobal("fetch", fetchMock)
     await mount({}, { FETCH_SCHEDULE: { success: false, error: "x" } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(screen.getByText("LAL")).toBeTruthy()
+    expect(screen.getByText("Lakers")).toBeTruthy()
   })
 
   it("tries S3 when the CDN returns invalid JSON", async () => {
@@ -105,13 +124,64 @@ describe("game list", () => {
       )
     )
     await mount({}, { FETCH_SCHEDULE: { success: false, error: "x" } })
-    expect(screen.getByText("LAL")).toBeTruthy()
+    expect(screen.getByText("Lakers")).toBeTruthy()
   })
 
   it("shows an error when every source fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
     await mount({}, { FETCH_SCHEDULE: undefined })
     expect(screen.getByText(/Failed to reach NBA servers/)).toBeTruthy()
+  })
+})
+
+describe("spoilers and prompts", () => {
+  const live = nbaGame({
+    gameStatusText: "Q4 2:31",
+    awayTeam: { teamTricode: "LAL", score: 98 },
+    homeTeam: { teamTricode: "BOS", score: 101 }
+  })
+  const replies = {
+    FETCH_SCHEDULE: { success: true, data: scoreboard([live]) }
+  }
+
+  it("shows the live score and clock without a TV delay", async () => {
+    await mount({}, replies)
+    for (const text of ["98", "101", "Q4 2:31"])
+      expect(screen.getByText(text)).toBeTruthy()
+  })
+
+  it("hides the live score and clock with a TV delay", async () => {
+    await mount({ delaySeconds: 30 }, replies)
+    expect(screen.getByText("Live")).toBeTruthy()
+    for (const text of ["98", "101", "Q4 2:31"])
+      expect(screen.queryByText(text)).toBeNull()
+  })
+
+  it.each([0, 30])(
+    "moves the selected game to the scoreboard (delay %i)",
+    async (delaySeconds) => {
+      await mount({ selectedGameId: "G1", delaySeconds }, replies)
+      const scoreboard = within(screen.getByRole("banner"))
+      expect(scoreboard.getByText("Celtics")).toBeTruthy()
+      expect(!!scoreboard.queryByText("98")).toBe(delaySeconds === 0)
+      expect(screen.getByText("No other games today.")).toBeTruthy()
+    }
+  )
+
+  it("asks for a game when the saved one isn't on today", async () => {
+    await mount({ selectedGameId: "OLD" }, replies)
+    expect(screen.getByText(/Pick a game to follow/)).toBeTruthy()
+    await click(screen.getByText("Celtics"))
+    expect(screen.queryByText(/Pick a game to follow/)).toBeNull()
+  })
+
+  it("asks for an ESPN team only when the sidebar needs one", async () => {
+    await mount({ displayMode: "both" })
+    await click(screen.getByText(/Add your ESPN team/))
+    expect(screen.getByLabelText("ESPN team URL")).toBeTruthy()
+    cleanup()
+    await mount({ displayMode: "statbug" })
+    expect(screen.queryByText(/Add your ESPN team/)).toBeNull()
   })
 })
 
@@ -132,17 +202,19 @@ describe("settings", () => {
 
   it("sets the 4th stat", async () => {
     await mount()
-    await click(screen.getByRole("button", { name: "FPTS" }))
+    await openTab("Fantasy")
+    await click(screen.getByRole("button", { name: "Fantasy points" }))
     expect(mock.store.fourthStatMode).toBe("fpts")
   })
 
   it("parses, saves and clears the ESPN URL", async () => {
     await mount()
+    await openTab("Fantasy")
     const input = screen.getByPlaceholderText(/ESPN Fantasy team URL/)
     const type = (value: string) =>
       act(async () => void fireEvent.change(input, { target: { value } }))
     await type(TEAM_URL)
-    expect(screen.getByText("✓ League 123 · Team 4 · Season 2027")).toBeTruthy()
+    expect(screen.getByText("✓ League 123, team 4, season 2027")).toBeTruthy()
     expect(mock.store).toMatchObject({
       espnLeagueUrl: TEAM_URL,
       espnConfig: { leagueId: "123", teamId: 4, seasonId: 2027 }
@@ -156,6 +228,7 @@ describe("settings", () => {
 
   it("accepts an ESPN URL without a season", async () => {
     await mount()
+    await openTab("Fantasy")
     await act(
       async () =>
         void fireEvent.change(
@@ -163,7 +236,7 @@ describe("settings", () => {
           { target: { value: TEAM_URL.replace("&seasonId=2027", "") } }
         )
     )
-    expect(screen.getByText("✓ League 123 · Team 4 · Season 2027")).toBeTruthy()
+    expect(screen.getByText("✓ League 123, team 4, season 2027")).toBeTruthy()
     expect(mock.store.espnConfig).toEqual({ leagueId: "123", teamId: 4 })
   })
 
@@ -171,13 +244,14 @@ describe("settings", () => {
     await mount({ delaySeconds: 12, espnLeagueUrl: TEAM_URL })
     const input = screen.getByRole<HTMLInputElement>("spinbutton")
     expect(input.value).toBe("12")
-    expect(screen.getByDisplayValue(TEAM_URL)).toBeTruthy()
     fireEvent.change(input, { target: { value: "30" } })
-    await click(screen.getByRole("button", { name: "SET" }))
+    await click(screen.getByRole("button", { name: "Save" }))
     expect(sent("SET_LATENCY")).toEqual([{ type: "SET_LATENCY", seconds: 30 }])
-    expect(screen.getByText("SAVED ✓")).toBeTruthy()
+    expect(screen.getByText("Saved")).toBeTruthy()
     act(() => void vi.advanceTimersByTime(2000))
-    expect(screen.getByText("SET")).toBeTruthy()
+    expect(screen.getByText("Save")).toBeTruthy()
+    await openTab("Fantasy")
+    expect(screen.getByDisplayValue(TEAM_URL)).toBeTruthy()
   })
 })
 
@@ -186,12 +260,12 @@ describe("simulator controls", () => {
     await mount()
     const header = screen.getByRole("heading", { name: "Statbug" })
     for (let i = 0; i < 4; i++) await click(header)
-    expect(screen.queryByText("DEV MODE")).toBeNull()
+    expect(screen.queryByText("Developer mode")).toBeNull()
     await click(header)
-    expect(screen.getByText("DEV MODE")).toBeTruthy()
+    expect(screen.getByText("Developer mode")).toBeTruthy()
     expect(mock.store.devModeUnlocked).toBe(true)
     for (let i = 0; i < 5; i++) await click(header)
-    expect(screen.queryByText("DEV MODE")).toBeNull()
+    expect(screen.queryByText("Developer mode")).toBeNull()
   })
 
   it.each([
@@ -214,13 +288,71 @@ describe("simulator controls", () => {
       { devModeUnlocked: true },
       { GET_SIMULATION_STATUS: { running: true } }
     )
-    expect(screen.getByText("● LIVE RUNNING")).toBeTruthy()
+    expect(screen.getByText(/Simulator running/)).toBeTruthy()
   })
 })
 
 describe("schedule calendar", () => {
+  const day = { gameDate: "12/28/2026 00:00:00", games: [{}, {}, {}, {}] }
+
+  it("uses S3 when the worker and the CDN both fail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("cdn.nba.com")
+          ? json({}, 403)
+          : json({ leagueSchedule: { gameDates: [day] } })
+      )
+    )
+    await mount({}, { FETCH_LEAGUE_SCHEDULE: { success: false } })
+    await openTab("Schedule")
+    expect(screen.getByText("4 games")).toBeTruthy()
+  })
+
+  it("says when the schedule can't be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+    await mount({}, { FETCH_LEAGUE_SCHEDULE: { success: false } })
+    await openTab("Schedule")
+    expect(screen.getByText(/Couldn't load the schedule/)).toBeTruthy()
+  })
+
+  it("lists today's games, then those of the day clicked", async () => {
+    await mount(
+      {},
+      {
+        FETCH_LEAGUE_SCHEDULE: {
+          success: true,
+          schedule: {
+            "2026-12-28": [scheduled("CHI", "ATL")],
+            "2026-12-29": [scheduled("DEN", "PHX"), scheduled("MIA", "ORL")]
+          }
+        }
+      }
+    )
+    await openTab("Schedule")
+    expect(screen.getByRole("heading", { name: /^Monday/ })).toBeTruthy()
+    expect(screen.getByText("Bulls")).toBeTruthy()
+    // 12h or 24h, depending on the machine
+    expect(screen.getByText(/^(7|19):30/)).toBeTruthy()
+    await click(screen.getByRole("button", { name: /^29/ }))
+    expect(screen.queryByText("Bulls")).toBeNull()
+    for (const team of ["Nuggets", "Suns", "Heat", "Magic"])
+      expect(screen.getByText(team)).toBeTruthy()
+    await click(screen.getByRole("button", { name: /^30/ }))
+    expect(screen.getByText("No games this day.")).toBeTruthy()
+  })
+
+  it("ignores an empty cache", async () => {
+    await mount({
+      leagueSchedule: {},
+      leagueScheduleFetchedAt: Date.now()
+    })
+    expect(sent("FETCH_LEAGUE_SCHEDULE")).toHaveLength(1)
+  })
+
   it("shows game counts and moves between months", async () => {
     await mount()
+    await openTab("Schedule")
     expect(screen.getByText("December 2026")).toBeTruthy()
     expect(screen.getByText("1 game")).toBeTruthy()
     await click(screen.getByTitle("Next Month"))
@@ -235,7 +367,7 @@ describe("schedule calendar", () => {
     [25, 1]
   ])("a cache %d hours old causes %d fetches", async (hours, fetches) => {
     await mount({
-      leagueScheduleCounts: { "2026-12-28": 3 },
+      leagueSchedule: { "2026-12-28": [scheduled("CHI", "ATL")] },
       leagueScheduleFetchedAt: Date.now() - hours * 3600 * 1000
     })
     expect(sent("FETCH_LEAGUE_SCHEDULE")).toHaveLength(fetches)
