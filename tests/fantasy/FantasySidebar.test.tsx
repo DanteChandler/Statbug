@@ -141,6 +141,16 @@ describe("status messages", () => {
     expect(screen.getByText("No ESPN team")).toBeTruthy()
   })
 
+  it("says when it is waiting for the TV delay", async () => {
+    await mount()
+    receive({ type: "WAITING_FANTASY", delayMs: 20000 })
+    expect(screen.getByText("Waiting for your TV delay")).toBeTruthy()
+    expect(screen.getByText("Stats start after 20 seconds.")).toBeTruthy()
+    update([{ name: "LeBron James" }])
+    expect(names()).toEqual(["LeBron James"])
+    expect(screen.queryByText("Waiting for your TV delay")).toBeNull()
+  })
+
   it("shows loading until data arrives", async () => {
     await mount()
     expect(screen.getByText("Loading roster…")).toBeTruthy()

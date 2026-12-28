@@ -83,6 +83,49 @@ describe("visibility", () => {
   })
 })
 
+describe("TV delay", () => {
+  const NOTICE = "Waiting for your TV delay"
+  const waiting = { type: "WAITING_BOXSCORE", delayMs: 30000 }
+
+  it("says it is waiting, then shows the first data", async () => {
+    await mount()
+    receive(waiting)
+    expect(bar()!.textContent).toBe(`${NOTICE}Stats start after 30 seconds`)
+    receive(boxscoreMessage())
+    expect(screen.queryByText(NOTICE)).toBeNull()
+    expect(bar()!.textContent).toContain("L. James")
+  })
+
+  it("only says so while the bar is on", async () => {
+    await mount({ displayMode: "fantasy" })
+    receive(waiting)
+    expect(screen.queryByText(NOTICE)).toBeNull()
+  })
+
+  it("hides data that is ahead of a new, longer delay", async () => {
+    await mount()
+    receive({ ...boxscoreMessage(), fetchedAt: Date.now() - 5000 })
+    receive(waiting)
+    expect(screen.queryByText("L. James")).toBeNull()
+    expect(screen.getByText(NOTICE)).toBeTruthy()
+  })
+
+  it("keeps data that is already old enough after a worker restart", async () => {
+    await mount()
+    receive({ ...boxscoreMessage(), fetchedAt: Date.now() - 30000 })
+    receive(waiting)
+    expect(screen.getByText("L. James")).toBeTruthy()
+    expect(screen.queryByText(NOTICE)).toBeNull()
+  })
+
+  it("stops waiting on reset", async () => {
+    await mount()
+    receive(waiting)
+    receive({ type: "RESET_BOXSCORE" })
+    expect(bar()).toBeNull()
+  })
+})
+
 describe("top bar content", () => {
   it("shows players, teams and the latest play", async () => {
     await mount()

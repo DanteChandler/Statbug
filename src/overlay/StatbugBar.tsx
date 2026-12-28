@@ -6,6 +6,7 @@ import { SCOREBOARD_FONT } from "~shared/theme"
 
 import { OVERLAY_KEYFRAMES } from "./animations"
 import { CompactPlayerCard } from "./components/CompactPlayerCard"
+import { DelayNotice } from "./components/DelayNotice"
 import { PlayByPlayStrip } from "./components/PlayByPlayStrip"
 import { PlayerCard } from "./components/PlayerCard"
 import { TeamStatsDrawer } from "./components/TeamStatsDrawer"
@@ -19,6 +20,7 @@ import { useBoxscoreFeed } from "./useBoxscoreFeed"
 export const StatbugBar = () => {
   const {
     data,
+    waitingDelayMs,
     displayMode,
     fourthStatMode,
     statEvents,
@@ -57,12 +59,14 @@ export const StatbugBar = () => {
     }
   }, [])
 
-  const isVisible =
-    !!data && (displayMode === "statbug" || displayMode === "both")
+  const isOn = displayMode === "statbug" || displayMode === "both"
+  const isVisible = !!data && isOn
   useEffect(() => {
     if (isVisible && streakEffects) prepareEffects()
   }, [isVisible, streakEffects])
 
+  if (!data && isOn && waitingDelayMs !== null)
+    return <DelayNotice delayMs={waitingDelayMs} />
   if (!isVisible) return null
 
   const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"

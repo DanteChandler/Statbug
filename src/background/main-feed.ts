@@ -23,8 +23,14 @@ export const restoreGame = (gameId: string) => {
 }
 
 export const changeGame = (gameId: string) => {
-  currentGameId = gameId
-  dataBuffer = []
+  if (gameId !== currentGameId) {
+    currentGameId = gameId
+    dataBuffer = []
+    // The new game may not show until the TV delay has passed, so don't leave
+    // the old one up
+    if (getLatencyMs() > 0 && !simulator.isRunning())
+      sendToOverlay({ type: "RESET_BOXSCORE" })
+  }
   fetchGameData()
 }
 
@@ -63,7 +69,9 @@ export const fetchGameData = async () => {
 // Broadcaster: runs every second, applies the user's latency delay
 export const broadcastMain = () => {
   if (simulator.isRunning()) return
-  const item = pickDelayed(dataBuffer, getLatencyMs())
-  if (!item) return
-  sendToOverlay(item.payload)
+  const delayMs = getLatencyMs()
+  const item = pickDelayed(dataBuffer, delayMs)
+  if (item) sendToOverlay(item.payload)
+  else if (dataBuffer.length > 0)
+    sendToOverlay({ type: "WAITING_BOXSCORE", delayMs })
 }

@@ -223,14 +223,56 @@ describe("selected game feed", () => {
     expect(latestScore()).toBe(85)
   })
 
-  it("applies the saved TV delay at startup", async () => {
+  it("shows nothing until the saved TV delay has passed", async () => {
     const { routes, sent } = await bootWatching({
       stored: { ...watching, delaySeconds: 30 },
       routes: { ...liveRoutes(), boxscore_G1: gameWithScore(82) }
     })
     routes.boxscore_G1 = gameWithScore(85)
-    await tick(20000)
+    await tick(29000)
+    expect(sent("UPDATE_BOXSCORE")).toEqual([])
+    expect(sent("WAITING_BOXSCORE").at(-1)).toEqual({
+      type: "WAITING_BOXSCORE",
+      delayMs: 30000
+    })
+    await tick(2000)
     expect(sent("UPDATE_BOXSCORE").at(-1).homeTeam.score).toBe(82)
+  })
+
+  it("never sends data newer than the TV delay when switching games", async () => {
+    const { send, chrome } = await bootWatching({
+      stored: { ...watching, delaySeconds: 10 },
+      routes: { ...liveRoutes(), boxscore_G2: gameWithScore(11) }
+    })
+    await tick(20000)
+    const ages: number[] = []
+    const types: string[] = []
+    chrome.tabs.sendMessage.mockImplementation(async (_tab, msg) => {
+      if (types.at(-1) !== msg.type) types.push(msg.type)
+      if (msg.type === "UPDATE_BOXSCORE") ages.push(Date.now() - msg.fetchedAt)
+    })
+    await send({ type: "CHANGE_GAME", gameId: "G2" })
+    await tick(30000)
+    expect(types).toEqual([
+      "RESET_BOXSCORE",
+      "WAITING_BOXSCORE",
+      "UPDATE_BOXSCORE"
+    ])
+    expect(Math.min(...ages)).toBeGreaterThanOrEqual(10000)
+  })
+
+  it("carries on when the same game is picked again", async () => {
+    const { send, sent, chrome } = await bootWatching({
+      stored: { ...watching, delaySeconds: 10 },
+      routes: liveRoutes()
+    })
+    await tick(20000)
+    chrome.tabs.sendMessage.mockClear()
+    await send({ type: "CHANGE_GAME", gameId: "G1" })
+    await tick(3000)
+    expect(sent("UPDATE_BOXSCORE")).toHaveLength(3)
+    expect(sent("RESET_BOXSCORE")).toEqual([])
+    expect(sent("WAITING_BOXSCORE")).toEqual([])
   })
 
   it("switches games without replaying the old one", async () => {
@@ -316,12 +358,36 @@ describe("overlay tab targeting", () => {
     expect(reply).toEqual({ mode: "off" })
   })
 
-  it("forgets a target tab that can no longer be reached", async () => {
+  it("reports off where the overlay cannot run", async () => {
+    const { send, chrome, store } = await bootBackground({
+      stored: { overlayTargetTabId: 1, displayMode: "both" }
+    })
+    chrome.tabs.sendMessage.mockRejectedValue(new Error("no receiver"))
+    const reply = await send({ type: "GET_DISPLAY_MODE", tabId: 1 })
+    expect(reply).toEqual({ mode: "off" })
+    expect(store.overlayTargetTabId).toBe(1)
+  })
+
+  it("carries on after the overlay's tab is slow to refresh", async () => {
+    const { chrome, store, sent } = await bootWatching({
+      stored: watching,
+      routes: liveRoutes()
+    })
+    chrome.tabs.sendMessage.mockRejectedValue(new Error("no receiver"))
+    await tick(8000)
+    expect(store.overlayTargetTabId).toBe(1)
+    chrome.tabs.sendMessage.mockReset().mockResolvedValue(undefined)
+    await tick(2000)
+    expect(sent("UPDATE_BOXSCORE")).toHaveLength(2)
+  })
+
+  it("forgets a target tab that has been closed", async () => {
     const { chrome, store } = await bootWatching({
       stored: watching,
       routes: liveRoutes()
     })
     chrome.tabs.sendMessage.mockRejectedValue(new Error("no tab"))
+    chrome.tabs.get.mockRejectedValue(new Error("no tab"))
     await tick(3000)
     expect(store.overlayTargetTabId).toBeNull()
     expect(chrome.tabs.sendMessage).toHaveBeenCalledTimes(1)
@@ -492,8 +558,11 @@ describe("fantasy feed", () => {
     routes.boxscore_G1 = { game: updated }
     const latest = () => sent("UPDATE_FANTASY").at(-1).players[0].fpts
     await tick(15000)
+    expect(sent("UPDATE_FANTASY")).toEqual([])
+    expect(sent("WAITING_FANTASY").length).toBeGreaterThan(0)
+    await tick(6000)
     expect(latest()).toBe(25)
-    await tick(11000)
+    await tick(5000)
     expect(latest()).toBe(40)
   })
 
