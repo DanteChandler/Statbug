@@ -8,7 +8,10 @@
   "scripts": {
     "dev": "plasmo dev",
     "build": "plasmo build",
-    "package": "plasmo package"
+    "package": "plasmo package",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "plasmo": "0.90.5",
@@ -17,24 +20,31 @@
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "4.1.1",
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.3.0",
     "@types/chrome": "^0.0.258",
     "@types/node": "20.11.5",
     "@types/react": "18.2.48",
     "@types/react-dom": "18.2.18",
+    "jsdom": "26.1.0",
     "prettier": "3.2.4",
-    "typescript": "5.3.3"
+    "typescript": "5.3.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
   },
   "manifest": {
     "permissions": [
+      "alarms",
       "declarativeNetRequest",
       "storage",
       "tabs"
     ],
     "host_permissions": [
-      "<all_urls>"
+      "<all_urls>",
+      "*://*.espn.com/*"
     ],
     "content_security_policy": {
-      "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com"
+      "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://cdn.nba.com https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com https://lm-api-reads.fantasy.espn.com"
     }
   }
 }

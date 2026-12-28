@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from "react"
+
+import { OVERLAY_KEYFRAMES } from "./animations"
+import { CompactPlayerCard } from "./components/CompactPlayerCard"
+import { PlayByPlayStrip } from "./components/PlayByPlayStrip"
+import { PlayerCard } from "./components/PlayerCard"
+import { TeamStatsDrawer } from "./components/TeamStatsDrawer"
+import { getOverlayLayout } from "./layout"
+import { getFourthStat } from "./stat-events"
+import { NBA_COLORS } from "./team-colors"
+import { useBoxscoreFeed } from "./useBoxscoreFeed"
+
+// The bar across the top: ten player cards, the latest play and team stats
+export const StatbugBar = () => {
+  const {
+    data,
+    displayMode,
+    fourthStatMode,
+    statEvents,
+    scoringPlayerId,
+    rebFlashId,
+    astFlashId
+  } = useBoxscoreFeed()
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null)
+  const [expandedTeamStats, setExpandedTeamStats] = useState<Set<string>>(
+    new Set()
+  )
+  // Window width, for choosing the compact or wide layout
+  const [windowWidth, setWindowWidth] = useState(window.innerWidth)
+  const statBugRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    window.addEventListener("resize", handleResize)
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        statBugRef.current &&
+        !statBugRef.current.contains(e.target as Node)
+      ) {
+        setExpandedPlayerId(null)
+        setExpandedTeamStats(new Set())
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      window.removeEventListener("resize", handleResize)
+    }
+  }, [])
+
+  if (!data || (displayMode !== "statbug" && displayMode !== "both"))
+    return null
+
+  const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"
+  const homeColor = NBA_COLORS[data.homeTeam.tricode] || "#333"
+  const layout = getOverlayLayout(windowWidth)
+  const { isCompact } = layout
+  const Card = isCompact ? CompactPlayerCard : PlayerCard
+
+  const toggleTeamStats = (team: "away" | "home") =>
+    setExpandedTeamStats((prev) => {
+      const next = new Set(prev)
+      next.has(team) ? next.delete(team) : next.add(team)
+      return next
+    })
+
+  const renderTeamPlayers = (players: any[], teamColor: string) =>
+    players.map((p: any, i: number) => {
+      const isExpanded = expandedPlayerId === p.id
+      return (
+        <Card
+          key={p.id}
+          p={p}
+          teamColor={teamColor}
+          cardBg={i % 2 === 0 ? `${teamColor}ff` : `${teamColor}ee`}
+          layout={layout}
+          fourthStat={getFourthStat(
+            p,
+            statEvents.get(p.id)?.stat,
+            fourthStatMode
+          )}
+          fourthStatMode={fourthStatMode}
+          isScorer={scoringPlayerId === p.id}
+          isRebFlash={rebFlashId === p.id}
+          isAstFlash={astFlashId === p.id}
+          isExpanded={isExpanded}
+          onToggle={() => setExpandedPlayerId(isExpanded ? null : p.id)}
+        />
+      )
+    })
+
+  // Card row height differs between compact and standard
+  const cardRowHeight = isCompact ? "auto" : "75px"
+
+  return (
+    <div
+      id="statbug-topbar"
+      ref={statBugRef}
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        color: "white",
+        fontFamily: "'Arial Black', Arial, sans-serif",
+        display: "flex",
+        flexDirection: "column",
+        zIndex: 2147483647,
+        pointerEvents: "none"
+      }}>
+      {/* ── Row 1: Player cards ── */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          height: cardRowHeight,
+          minHeight: isCompact ? "85px" : "75px",
+          boxShadow: "0 4px 20px rgba(0,0,0,0.8)"
+        }}>
+        <div
+          style={{
+            display: "flex",
+            flex: 1,
+            minWidth: 0,
+            pointerEvents: "auto",
+            alignSelf: "stretch"
+          }}>
+          {renderTeamPlayers(data.awayTeam.onCourt || [], awayColor)}
+        </div>
+        <div
+          style={{
+            width: "4px",
+            backgroundColor: "#000",
+            flexShrink: 0,
+            alignSelf: "stretch"
+          }}
+        />
+        <div
+          style={{
+            display: "flex",
+            flex: 1,
+            minWidth: 0,
+            pointerEvents: "auto",
+            alignSelf: "stretch"
+          }}>
+          {renderTeamPlayers(data.homeTeam.onCourt || [], homeColor)}
+        </div>
+      </div>
+
+      {/* ── Row 2: Bottom info strip ── */}
+      <PlayByPlayStrip
+        data={data}
+        awayColor={awayColor}
+        homeColor={homeColor}
+        showTimeouts={!isCompact}
+        expandedTeams={expandedTeamStats}
+        onToggleTeam={toggleTeamStats}
+      />
+
+      {/* ── Row 3: Team stats drawers ── */}
+      {expandedTeamStats.size > 0 && (
+        <div style={{ display: "flex", pointerEvents: "auto" }}>
+          <div style={{ flex: 1, overflow: "hidden" }}>
+            {expandedTeamStats.has("away") ? (
+              <TeamStatsDrawer team={data.awayTeam} color={awayColor} />
+            ) : (
+              <div
+                style={{ height: expandedTeamStats.has("home") ? "auto" : 0 }}
+              />
+            )}
+          </div>
+          <div style={{ flex: 1, overflow: "hidden" }}>
+            {expandedTeamStats.has("home") ? (
+              <TeamStatsDrawer team={data.homeTeam} color={homeColor} />
+            ) : (
+              <div
+                style={{ height: expandedTeamStats.has("away") ? "auto" : 0 }}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      <style>{OVERLAY_KEYFRAMES}</style>
+    </div>
+  )
+}

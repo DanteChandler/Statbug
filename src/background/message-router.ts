@@ -1,0 +1,119 @@
+// Handles messages from the popup and the overlay.
+
+import {
+  fetchJsonFromCandidates,
+  leagueScheduleUrls,
+  scoreboardUrls
+} from "~nba/api"
+import { parseLeagueScheduleCounts } from "~nba/schedule"
+import { simulator } from "~simulator"
+
+import {
+  getLatestFantasy,
+  pushSimulatedFantasy,
+  refreshFantasy
+} from "./fantasy-feed"
+import { changeGame } from "./main-feed"
+import { clearOtherTabs, sendModeToTab, setOverlayTab } from "./overlay-tab"
+import { startSimulation, stopSimulation } from "./simulation"
+import { setLatencySeconds } from "./tv-delay"
+
+type Respond = (response?: any) => void
+
+// The tab named in the message, or else the one that sent it
+const targetTabOf = (msg: any, sender: chrome.runtime.MessageSender) =>
+  typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id
+
+const setDisplayMode = (mode: string, targetTabId: number | undefined) => {
+  if (mode === "off") stopSimulation()
+
+  if (targetTabId) {
+    setOverlayTab(mode === "off" ? null : targetTabId)
+    clearOtherTabs(targetTabId)
+    sendModeToTab(targetTabId, mode)
+  } else {
+    clearOtherTabs(null)
+    setOverlayTab(null)
+  }
+}
+
+const sendSchedule = (sendResponse: Respond) => {
+  fetchJsonFromCandidates(scoreboardUrls())
+    .then((data) => {
+      sendResponse({ success: true, data: data })
+    })
+    .catch((err) => {
+      console.error("Background Fetch Error:", err)
+      sendResponse({ success: false, error: err.message })
+    })
+}
+
+const sendLeagueSchedule = (sendResponse: Respond) => {
+  fetchJsonFromCandidates(leagueScheduleUrls())
+    .then((data) => {
+      const counts = parseLeagueScheduleCounts(data)
+      const now = Date.now()
+      chrome.storage.local.set({
+        leagueScheduleCounts: counts,
+        leagueScheduleFetchedAt: now
+      })
+      sendResponse({ success: true, counts })
+    })
+    .catch((err) => {
+      console.error("Background League Schedule Error:", err)
+      sendResponse({ success: false, error: err.message })
+    })
+}
+
+// Returning true keeps the channel open for an async response
+export const handleMessage = (
+  msg: any,
+  sender: chrome.runtime.MessageSender,
+  sendResponse: Respond
+): true | void => {
+  switch (msg.type) {
+    case "CHANGE_GAME":
+      changeGame(msg.gameId)
+      return
+    case "SET_LATENCY":
+      setLatencySeconds(msg.seconds)
+      chrome.storage.local.set({ delaySeconds: msg.seconds })
+      return
+    case "SET_DISPLAY_MODE":
+      setDisplayMode(msg.mode, targetTabOf(msg, sender))
+      return
+
+    // Keep schedule fetches in the background worker so host permissions apply.
+    case "FETCH_SCHEDULE":
+      sendSchedule(sendResponse)
+      return true
+    case "FETCH_LEAGUE_SCHEDULE":
+      sendLeagueSchedule(sendResponse)
+      return true
+
+    // Developer Simulation Mode (LAL vs. BOS)
+    case "START_SIMULATION":
+      startSimulation(targetTabOf(msg, sender))
+      sendResponse({ success: true, running: true })
+      return true
+    case "STOP_SIMULATION":
+      stopSimulation()
+      sendResponse({ success: true, running: false })
+      return true
+    case "GET_SIMULATION_STATUS":
+      sendResponse({ running: simulator.isRunning() })
+      return true
+
+    case "REFRESH_FANTASY":
+      if (simulator.isRunning()) {
+        pushSimulatedFantasy()
+        sendResponse({ ok: true })
+      } else {
+        sendResponse(refreshFantasy(msg.source))
+      }
+      return true
+    case "GET_FANTASY":
+      sendResponse({ snapshot: getLatestFantasy() })
+      return true
+  }
+}
