@@ -33,16 +33,16 @@ export const fetchScheduleJson = async () => {
   throw new Error(`NBA API returned no usable response. ${errors.join(" | ")}`)
 }
 
-const LEAGUE_SCHEDULE_URL =
-  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
-const LEAGUE_SCHEDULE_FALLBACK_URL =
-  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
+const LEAGUE_SCHEDULE_URLS = [
+  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
+  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json",
+  "https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/staticData/scheduleLeagueV2_1.json"
+]
 
 export const fetchLeagueScheduleJsonDirectly = async (): Promise<
   Record<string, number>
 > => {
-  const urls = [LEAGUE_SCHEDULE_URL, LEAGUE_SCHEDULE_FALLBACK_URL]
-  for (const url of urls) {
+  for (const url of LEAGUE_SCHEDULE_URLS) {
     try {
       const res = await fetch(url, {
         cache: "no-store",

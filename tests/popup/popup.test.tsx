@@ -259,6 +259,37 @@ describe("simulator controls", () => {
 })
 
 describe("schedule calendar", () => {
+  const day = { gameDate: "12/28/2026 00:00:00", games: [{}, {}, {}, {}] }
+
+  it("uses S3 when the worker and the CDN both fail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("cdn.nba.com")
+          ? json({}, 403)
+          : json({ leagueSchedule: { gameDates: [day] } })
+      )
+    )
+    await mount({}, { FETCH_LEAGUE_SCHEDULE: { success: false } })
+    await openTab("Schedule")
+    expect(screen.getByText("4 games")).toBeTruthy()
+  })
+
+  it("says when the schedule can't be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+    await mount({}, { FETCH_LEAGUE_SCHEDULE: { success: false } })
+    await openTab("Schedule")
+    expect(screen.getByText(/Couldn't load the schedule/)).toBeTruthy()
+  })
+
+  it("ignores an empty cache", async () => {
+    await mount({
+      leagueScheduleCounts: {},
+      leagueScheduleFetchedAt: Date.now()
+    })
+    expect(sent("FETCH_LEAGUE_SCHEDULE")).toHaveLength(1)
+  })
+
   it("shows game counts and moves between months", async () => {
     await mount()
     await openTab("Schedule")

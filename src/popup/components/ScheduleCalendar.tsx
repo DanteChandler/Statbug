@@ -5,10 +5,12 @@ const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 // Month view of how many NBA games are played each day
 export const ScheduleCalendar = ({
   gameCounts,
-  loading
+  loading,
+  failed
 }: {
   gameCounts: Record<string, number>
   loading: boolean
+  failed: boolean
 }) => {
   const [calendarDate, setCalendarDate] = useState(() => new Date())
 
@@ -54,6 +56,11 @@ export const ScheduleCalendar = ({
 
       {loading ? (
         <p className="muted">Loading schedule...</p>
+      ) : failed ? (
+        <p className="error">
+          Couldn't load the schedule from NBA.com. Close and reopen Statbug to
+          try again.
+        </p>
       ) : (
         <div className="days">
           {weekDays.map((d) => (

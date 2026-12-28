@@ -42,6 +42,7 @@ export default function GameSelectorPopup() {
   const [espnConfig, setEspnConfig] = useState<EspnConfig | null>(null)
   const [gameCounts, setGameCounts] = useState<Record<string, number>>({})
   const [calendarLoading, setCalendarLoading] = useState(true)
+  const [calendarFailed, setCalendarFailed] = useState(false)
   const [isDevUnlocked, setIsDevUnlocked] = useState(false)
   const [isSimulating, setIsSimulating] = useState(false)
   const [headerClickCount, setHeaderClickCount] = useState(0)
@@ -102,7 +103,7 @@ export default function GameSelectorPopup() {
           ["leagueScheduleCounts", "leagueScheduleFetchedAt"],
           (result) => {
             const hasValidCache =
-              result.leagueScheduleCounts &&
+              Object.keys(result.leagueScheduleCounts ?? {}).length > 0 &&
               result.leagueScheduleFetchedAt &&
               Date.now() - result.leagueScheduleFetchedAt < CACHE_TTL_MS
 
@@ -123,6 +124,7 @@ export default function GameSelectorPopup() {
                     })
                     .catch((err) => {
                       console.error("League schedule fetch failed:", err)
+                      setCalendarFailed(true)
                       setCalendarLoading(false)
                     })
                 } else {
@@ -141,6 +143,7 @@ export default function GameSelectorPopup() {
           })
           .catch((err) => {
             console.error("League schedule fetch failed:", err)
+            setCalendarFailed(true)
             setCalendarLoading(false)
           })
       }
@@ -359,7 +362,11 @@ export default function GameSelectorPopup() {
           />
         )}
         {tab === "schedule" && (
-          <ScheduleCalendar gameCounts={gameCounts} loading={calendarLoading} />
+          <ScheduleCalendar
+            gameCounts={gameCounts}
+            loading={calendarLoading}
+            failed={calendarFailed}
+          />
         )}
       </div>
 

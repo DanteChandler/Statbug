@@ -72,5 +72,6 @@ export const playByPlayUrls = (gameId: string) => [
 
 export const leagueScheduleUrls = () => [
   "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
-  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
+  "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json",
+  "https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/staticData/scheduleLeagueV2_1.json"
 ]
