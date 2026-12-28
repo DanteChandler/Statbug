@@ -175,11 +175,11 @@ const Layers = ({
         sparksFor = milestoneAt
       }
       burstDrawn = true
-      burst.style.height = `${(isTeam ? 58 : 46) * (0.35 + 0.65 * big)}px`
       drawEffect(burst, {
         isFire,
         time,
         seed: seed + 2,
+        flames: 0.35 + 0.65 * big,
         strength: isFire ? big * (isTeam ? 0.7 : 0.5) : 0
       })
       drawSparks(burst, sparks, age / 1000, isFire)
@@ -213,7 +213,7 @@ const Layers = ({
       />
       <canvas
         ref={burstRef}
-        style={{ ...fill, bottom: 0, height: 0, zIndex: 3 }}
+        style={{ ...fill, bottom: 0, height: isTeam ? 58 : 46, zIndex: 3 }}
       />
     </>
   )

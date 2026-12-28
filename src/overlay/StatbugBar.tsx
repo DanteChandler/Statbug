@@ -11,6 +11,7 @@ import { PlayerCard } from "./components/PlayerCard"
 import { TeamStatsDrawer } from "./components/TeamStatsDrawer"
 import { getOverlayLayout } from "./layout"
 import { getFourthStat } from "./stat-events"
+import { prepareEffects } from "./streaks/renderer"
 import { NBA_COLORS } from "./team-colors"
 import { useBoxscoreFeed } from "./useBoxscoreFeed"
 
@@ -56,8 +57,13 @@ export const StatbugBar = () => {
     }
   }, [])
 
-  if (!data || (displayMode !== "statbug" && displayMode !== "both"))
-    return null
+  const isVisible =
+    !!data && (displayMode === "statbug" || displayMode === "both")
+  useEffect(() => {
+    if (isVisible && streakEffects) prepareEffects()
+  }, [isVisible, streakEffects])
+
+  if (!isVisible) return null
 
   const awayColor = NBA_COLORS[data.awayTeam.tricode] || "#333"
   const homeColor = NBA_COLORS[data.homeTeam.tricode] || "#333"

@@ -12,6 +12,7 @@ uniform float spread;    // how far frost reaches in, 0 to 1
 uniform float strength;  // overall opacity, 0 to 1
 uniform float seed;      // so no two effects look the same
 uniform float scale;     // device pixels per CSS pixel
+uniform float flames;    // flame height as a share of the canvas, 0 to 1
 uniform float icicles;   // height of the icicle area at the bottom, 0 for none
 uniform bool isFire;
 
@@ -50,7 +51,8 @@ float ridge(vec2 p) {
 
 // Flames rise from the bottom edge
 vec4 fire(vec2 p) {
-  float height = size.y;
+  float height = size.y * flames;
+  if (p.y > height * 1.8) return vec4(0.0);
   vec2 q = p / 22.0 + vec2(seed * 17.0, 0.0);
   q.x += (noise(vec2(q.x * 0.8, time * 0.9 - q.y * 0.6)) - 0.5) * 1.1 * (p.y / height);
   vec2 warp = vec2(

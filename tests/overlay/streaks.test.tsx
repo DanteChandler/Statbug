@@ -48,8 +48,6 @@ const cold: StreakEffect = {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-28T20:00:00Z") })
-  // jsdom cannot draw
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
 })
 
 afterEach(() => {

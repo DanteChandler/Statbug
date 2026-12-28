@@ -10,11 +10,14 @@ export type EffectFrame = {
   seed: number
   spread?: number
   icicles?: number
+  flames?: number
 }
 
 type Renderer = {
   canvas: HTMLCanvasElement
   gl: WebGLRenderingContext
+  // False while the graphics card is still preparing the shader
+  isReady: () => boolean
   uniform: (name: string) => WebGLUniformLocation | null
 }
 
@@ -38,11 +41,6 @@ const createRenderer = (): Renderer | null => {
   }
   gl.bindAttribLocation(program, 0, "position")
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.warn("Statbug effects unavailable:", gl.getProgramInfoLog(program))
-    return null
-  }
-  gl.useProgram(program)
 
   // One triangle that covers the whole canvas
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -59,16 +57,64 @@ const createRenderer = (): Renderer | null => {
     renderer = undefined
   })
 
+  // Preparing the shader can take over a second. Asking for the result too soon
+  // would freeze the page, and the video with it, so check whether it is done.
+  const parallel = gl.getExtension("KHR_parallel_shader_compile")
+  let ready = false
+  const isReady = () => {
+    if (ready) return true
+    if (
+      parallel &&
+      !gl.isContextLost() &&
+      !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+    )
+      return false
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (!gl.isContextLost()) {
+        console.warn(
+          "Statbug effects unavailable:",
+          gl.getProgramInfoLog(program)
+        )
+        renderer = null
+      }
+      return false
+    }
+    gl.useProgram(program)
+    ready = true
+    return true
+  }
+
   const locations = new Map<string, WebGLUniformLocation | null>()
   return {
     canvas,
     gl,
+    isReady,
     uniform: (name) => {
       if (!locations.has(name))
         locations.set(name, gl.getUniformLocation(program, name))
       return locations.get(name)!
     }
   }
+}
+
+// Starts preparing the shader, so the first streak appears on time
+export const prepareEffects = () => {
+  if (renderer !== undefined) return
+  renderer = createRenderer()
+  if (renderer) warmUp(renderer)
+}
+
+// The first draw is slow as well, so do it before there is anything to show
+const warmUp = (target: Renderer) => {
+  if (renderer !== target) return
+  if (!target.isReady()) {
+    setTimeout(() => warmUp(target), 100)
+    return
+  }
+  const { gl } = target
+  gl.viewport(0, 0, 1, 1)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  gl.flush()
 }
 
 export const pixelRatio = () =>
@@ -87,8 +133,8 @@ export const drawEffect = (target: HTMLCanvasElement, frame: EffectFrame) => {
   context.clearRect(0, 0, width, height)
   if (frame.strength < 0.01) return
 
-  if (renderer === undefined) renderer = createRenderer()
-  if (!renderer) return
+  prepareEffects()
+  if (!renderer?.isReady()) return
   const { canvas, gl, uniform } = renderer
 
   // Only ever grows, so switching between effects does not reallocate it
@@ -103,6 +149,7 @@ export const drawEffect = (target: HTMLCanvasElement, frame: EffectFrame) => {
   gl.uniform1f(uniform("strength"), frame.strength)
   gl.uniform1f(uniform("seed"), frame.seed)
   gl.uniform1f(uniform("scale"), ratio)
+  gl.uniform1f(uniform("flames"), frame.flames ?? 1)
   gl.uniform1f(uniform("icicles"), frame.icicles ?? 0)
   gl.uniform1i(uniform("isFire"), frame.isFire ? 1 : 0)
   gl.drawArrays(gl.TRIANGLES, 0, 3)
