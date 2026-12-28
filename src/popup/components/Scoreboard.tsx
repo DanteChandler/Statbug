@@ -2,9 +2,9 @@ import type { CSSProperties, ReactNode } from "react"
 
 import { teamName } from "~nba/teams"
 import { NBA_COLORS } from "~overlay/team-colors"
+import { TeamLogo } from "~shared/TeamLogo"
 
 import { gameScores, gameStatusLabel } from "../game-status"
-import { TeamLogo } from "./TeamLogo"
 
 // The top of the popup: the game being followed, on its teams' colors
 export const Scoreboard = ({
@@ -39,7 +39,7 @@ export const Scoreboard = ({
         <span className="clock">{gameStatusLabel(game, hideLiveScores)}</span>
       </div>
       <div className="matchup">
-        <TeamLogo tricode={away} size={56} />
+        <TeamLogo tricode={away} size={56} className="logo" />
         <span className="side">
           {scores && <strong>{scores.away}</strong>}
           {teamName(away)}
@@ -48,7 +48,7 @@ export const Scoreboard = ({
           {scores && <strong>{scores.home}</strong>}
           {teamName(home)}
         </span>
-        <TeamLogo tricode={home} size={56} />
+        <TeamLogo tricode={home} size={56} className="logo" />
       </div>
     </header>
   )

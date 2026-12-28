@@ -1,10 +1,10 @@
 import { useState } from "react"
 
 import { teamName } from "~nba/teams"
+import { TeamLogo } from "~shared/TeamLogo"
 import type { LeagueSchedule } from "~shared/types"
 
 import { startTimeLabel } from "../game-status"
-import { TeamLogo } from "./TeamLogo"
 
 const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
