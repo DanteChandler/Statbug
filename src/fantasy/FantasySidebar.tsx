@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { formatPeriodClock } from "~nba/format"
 import { normalizeDisplayMode } from "~shared/settings"
+import { PANEL_BACKGROUND, SCOREBOARD_FONT } from "~shared/theme"
 import type {
   DisplayMode,
   EspnConfig,
@@ -308,7 +309,8 @@ export default function FantasySidebar() {
         maxHeight,
         zIndex: 2147483647,
         pointerEvents: "auto",
-        fontFamily: "'Arial Black', Arial, sans-serif",
+        fontFamily: SCOREBOARD_FONT,
+        fontStretch: "87.5%",
         color: "white",
         transform: collapsed ? "translateX(100%)" : "translateX(0)",
         transition: "transform 0.25s ease"
@@ -327,7 +329,7 @@ export default function FantasySidebar() {
           border: "1px solid rgba(255,255,255,0.15)",
           borderRight: "none",
           borderRadius: "6px 0 0 6px",
-          background: "rgba(15,15,20,0.78)",
+          background: PANEL_BACKGROUND,
           color: "rgba(255,255,255,0.75)",
           fontSize: "12px",
           lineHeight: 1,
@@ -342,7 +344,7 @@ export default function FantasySidebar() {
         style={{
           maxHeight,
           overflowY: "auto",
-          background: "rgba(15,15,20,0.78)",
+          background: PANEL_BACKGROUND,
           backdropFilter: "blur(8px)",
           borderLeft: "1px solid rgba(255,255,255,0.12)",
           boxShadow: "-4px 0 20px rgba(0,0,0,0.6)",
@@ -354,15 +356,13 @@ export default function FantasySidebar() {
             alignItems: "center",
             justifyContent: "space-between",
             gap: "4px",
-            padding: "4px 7px",
-            fontSize: "8px",
-            fontWeight: 900,
-            letterSpacing: "0.8px",
-            color: "#00ff00",
+            padding: "5px 8px",
+            fontSize: "13px",
+            fontWeight: 700,
             borderBottom: "1px solid rgba(255,255,255,0.12)"
           }}>
           <span>
-            FANTASY
+            Fantasy
             {scoreboardDate && (
               <span
                 title={
@@ -371,12 +371,12 @@ export default function FantasySidebar() {
                     : `NBA.com slate: ${formatSlateDate(scoreboardDate)}`
                 }
                 style={{
-                  marginLeft: "4px",
-                  fontWeight: 700,
-                  letterSpacing: 0,
+                  marginLeft: "5px",
+                  fontSize: "11px",
+                  fontWeight: 400,
                   color: slateIsStale ? "#ffb020" : "rgba(255,255,255,0.5)"
                 }}>
-                · {formatSlateDate(scoreboardDate)}
+                {formatSlateDate(scoreboardDate)}
               </span>
             )}
           </span>
@@ -403,18 +403,17 @@ export default function FantasySidebar() {
 
         {message && (
           <div style={{ padding: "12px 8px", textAlign: "center" }}>
-            <div style={{ fontSize: "10px", fontWeight: 900 }}>
+            <div style={{ fontSize: "13px", fontWeight: 700 }}>
               {message.title}
             </div>
             {message.detail && (
               <div
                 style={{
                   marginTop: "4px",
-                  fontSize: "9px",
-                  fontWeight: 600,
+                  fontSize: "11px",
+                  fontWeight: 400,
                   lineHeight: 1.3,
-                  color: "rgba(255,255,255,0.6)",
-                  fontFamily: "Arial, sans-serif"
+                  color: "rgba(255,255,255,0.7)"
                 }}>
                 {message.detail}
               </div>

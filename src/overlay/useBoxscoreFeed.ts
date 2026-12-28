@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { normalizeDisplayMode, normalizeFourthStatMode } from "~shared/settings"
 import type { DisplayMode, FourthStatMode } from "~shared/types"
 
-import { clockToSeconds, secondsToDisplay } from "./clock"
+import { clockToSeconds } from "./clock"
 import { detectStatChanges } from "./stat-events"
 import type { SlotStat } from "./stat-events"
 
@@ -27,8 +27,8 @@ export const useBoxscoreFeed = () => {
   // Scoring animation — which player and team just scored
   const [scoringPlayerId, setScoringPlayerId] = useState<string | null>(null)
   const [, setScoringTricode] = useState<string | null>(null)
-  // Local game clock; nothing renders it yet
-  const [, setDisplayClock] = useState<string>("")
+  // Whole seconds left in the period, counted down between polls
+  const [clockSeconds, setClockSeconds] = useState(0)
 
   // Stat event animation — tracks the most recent non-scoring stat event per player
   // Key is playerId, value is the active event
@@ -210,6 +210,7 @@ export const useBoxscoreFeed = () => {
         running: isGameLive && !clockIsZero && clockChanged,
         lastClockStr: msg.clock
       }
+      setClockSeconds(Math.ceil(clockAnchorRef.current.seconds))
 
       prevDataRef.current = msg
       setData(msg)
@@ -221,10 +222,11 @@ export const useBoxscoreFeed = () => {
       const anchor = clockAnchorRef.current
       if (!anchor || !anchor.running) return
       const elapsed = (Date.now() - anchor.receivedAt) / 1000
-      const current = Math.max(0, anchor.seconds - elapsed)
-      setDisplayClock(secondsToDisplay(current))
-      if (current <= 0) clockAnchorRef.current = { ...anchor, running: false }
-    }, 100)
+      // Stop at 0:01: only NBA.com's own clock can end the period
+      const current = Math.max(1, Math.ceil(anchor.seconds - elapsed))
+      setClockSeconds(current)
+      if (current <= 1) clockAnchorRef.current = { ...anchor, running: false }
+    }, 250)
 
     return () => {
       chrome.runtime.onMessage.removeListener(handleMessage)
@@ -236,6 +238,7 @@ export const useBoxscoreFeed = () => {
 
   return {
     data,
+    clockSeconds,
     displayMode,
     fourthStatMode,
     statEvents,

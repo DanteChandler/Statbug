@@ -1,3 +1,5 @@
+import { formatPeriodClock } from "~nba/format"
+
 // Clock helpers for the top bar
 
 // Formats an ISO clock string into a readable "Q3 5:30" label
@@ -19,11 +21,16 @@ export const clockToSeconds = (clockStr: string): number => {
   return parseInt(match[1]) * 60 + parseFloat(match[2])
 }
 
-// 252.9 -> "4:12", and tenths in the last minute: 9.87 -> "9.9"
-export const secondsToDisplay = (secs: number): string => {
-  if (secs <= 0) return "0:00"
-  const m = Math.floor(secs / 60)
-  const s = secs % 60
-  if (m === 0) return s.toFixed(1)
-  return `${m}:${Math.floor(s).toString().padStart(2, "0")}`
+// What the bar's clock says. `seconds` is what's left in the period.
+export const gameClockLabel = (
+  gameStatus: number,
+  period: number,
+  seconds: number
+): string => {
+  if (gameStatus === 1) return "Pregame"
+  if (gameStatus === 3) return "Final"
+  if (!period) return ""
+  if (seconds > 0) return formatPeriodClock(period, seconds)
+  if (period === 2) return "Halftime"
+  return period > 4 ? `End OT${period - 4}` : `End Q${period}`
 }

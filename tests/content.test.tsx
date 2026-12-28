@@ -64,7 +64,7 @@ describe("visibility", () => {
     await mount({ displayMode })
     receive(boxscoreMessage())
     expect(bar() !== null).toBe(hasBar)
-    expect(screen.queryByText("FANTASY") !== null).toBe(hasSidebar)
+    expect(screen.queryByText("Fantasy") !== null).toBe(hasSidebar)
   })
 
   it("follows mode changes from the worker", async () => {
@@ -74,7 +74,7 @@ describe("visibility", () => {
     expect(bar()).toBeNull()
     receive({ type: "SET_DISPLAY_MODE", mode: "both" })
     expect(bar()).not.toBeNull()
-    expect(screen.getByText("FANTASY")).toBeTruthy()
+    expect(screen.getByText("Fantasy")).toBeTruthy()
   })
 
   it("repairs an invalid stored mode", async () => {
@@ -293,6 +293,55 @@ describe("stat events", () => {
     expect(card().textContent).toContain("20PTS")
     receive(boxscoreMessage({ pts: 50 }, { fetchedAt: 2 }))
     expect(card().textContent).toContain("50PTS")
+  })
+})
+
+describe("score and game clock", () => {
+  const at = (clock: string, fetchedAt: number, extra = {}) =>
+    receive(boxscoreMessage({}, { clock, fetchedAt, ...extra }))
+
+  it("shows both scores", async () => {
+    await mount()
+    const message = boxscoreMessage()
+    message.awayTeam.score = 98
+    message.homeTeam.score = 101
+    receive(message)
+    expect(screen.getByText("98")).toBeTruthy()
+    expect(screen.getByText("101")).toBeTruthy()
+  })
+
+  it("counts down between polls, even when a snapshot is re-sent", async () => {
+    await mount()
+    at("PT05M00.00S", 1)
+    expect(screen.getByText("Q3 5:00")).toBeTruthy()
+    wait(2000)
+    at("PT05M00.00S", 1)
+    wait(1000)
+    expect(screen.getByText("Q3 4:57")).toBeTruthy()
+  })
+
+  it("stops when a new poll has the same clock", async () => {
+    await mount()
+    at("PT05M00.00S", 1)
+    wait(3000)
+    at("PT05M00.00S", 2)
+    wait(3000)
+    expect(screen.getByText("Q3 5:00")).toBeTruthy()
+  })
+
+  it("waits at 0:01 until NBA.com ends the period", async () => {
+    await mount()
+    at("PT00M02.00S", 1, { period: 2 })
+    wait(4000)
+    expect(screen.getByText("Q2 0:01")).toBeTruthy()
+    at("PT00M00.00S", 2, { period: 2 })
+    expect(screen.getByText("Halftime")).toBeTruthy()
+  })
+
+  it("says when the game is over", async () => {
+    await mount()
+    at("PT00M00.00S", 1, { period: 4, gameStatus: 3 })
+    expect(screen.getByText("Final")).toBeTruthy()
   })
 })
 

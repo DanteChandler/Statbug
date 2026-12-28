@@ -50,7 +50,7 @@ export const TeamStatsDrawer = ({
           }}>
           <span
             style={{
-              fontSize: "9px",
+              fontSize: "11px",
               color: "rgba(255,255,255,0.5)",
               fontWeight: 700
             }}>
@@ -58,8 +58,8 @@ export const TeamStatsDrawer = ({
           </span>
           <span
             style={{
-              fontSize: "12px",
-              fontWeight: 800,
+              fontSize: "14px",
+              fontWeight: 700,
               color: "white",
               textShadow: "0 1px 3px rgba(0,0,0,0.9)"
             }}>

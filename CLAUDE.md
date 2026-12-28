@@ -85,7 +85,7 @@ src/
 │   ├── schedule.ts        # league schedule -> teams and times by date
 │   └── format.ts          # minutes and clocks
 ├── simulator/             # index.ts (timer), script.ts (steps, mock data)
-└── shared/                # delay.ts (pickDelayed), settings.ts, types.ts
+└── shared/                # delay.ts (pickDelayed), settings.ts, types.ts, theme.ts, TeamLogo.tsx
 ```
 
 - Import with `./` inside a folder and `~folder/file` across folders (`~` is `src/`). The alias is set in both `tsconfig.json` and `vitest.config.ts`.
@@ -122,7 +122,7 @@ Fantasy snapshots skip the TV delay on manual refresh or when no roster game is 
 
 ### Style
 
-Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. The overlays use inline styles; the popup uses `src/popup/style.css`. In the popup, team colors belong to the scoreboard at the top and red to live games and errors; the rest is neutral.
+Prettier: no semicolons, double quotes, no trailing commas, sorted imports. TypeScript is not in strict mode, and `verbatimModuleSyntax` requires `import type` for types. The overlays use inline styles with the font and panel color from `src/shared/theme.ts`; the popup uses `src/popup/style.css`. In the popup, team colors belong to the scoreboard at the top and red to live games and errors; the rest is neutral.
 
 ## Simulator
 

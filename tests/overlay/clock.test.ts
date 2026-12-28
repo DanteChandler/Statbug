@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  clockToSeconds,
-  formatPlayClock,
-  secondsToDisplay
-} from "~overlay/clock"
+import { clockToSeconds, formatPlayClock, gameClockLabel } from "~overlay/clock"
 
 describe("formatPlayClock", () => {
   it.each([
@@ -30,15 +26,21 @@ describe("clockToSeconds", () => {
   })
 })
 
-describe("secondsToDisplay", () => {
+describe("gameClockLabel", () => {
   it.each([
-    [330.5, "5:30"],
-    [60, "1:00"],
-    [59.94, "59.9"],
-    [4.2, "4.2"],
-    [0, "0:00"],
-    [-1, "0:00"]
-  ])("%d -> %j", (seconds, expected) => {
-    expect(secondsToDisplay(seconds)).toBe(expected)
-  })
+    [1, 0, 720, "Pregame"],
+    [2, 3, 252, "Q3 4:12"],
+    [2, 5, 9, "OT1 0:09"],
+    [2, 1, 0, "End Q1"],
+    [2, 2, 0, "Halftime"],
+    [2, 4, 0, "End Q4"],
+    [2, 6, 0, "End OT2"],
+    [3, 4, 0, "Final"],
+    [2, 0, 0, ""]
+  ])(
+    "status %i, period %i, %i seconds is %j",
+    (status, period, secs, label) => {
+      expect(gameClockLabel(status, period, secs)).toBe(label)
+    }
+  )
 })
