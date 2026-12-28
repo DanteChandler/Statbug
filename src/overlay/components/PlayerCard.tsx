@@ -1,5 +1,8 @@
+import { BADGE_FONT } from "~shared/theme"
+
 import { getPlayerDetails } from "../player-card"
 import type { PlayerCardProps } from "../player-card"
+import { Chevron } from "./Chevron"
 
 // Horizontal card, used from 1300px up
 export const PlayerCard = ({
@@ -94,13 +97,14 @@ export const PlayerCard = ({
                 position: "absolute",
                 bottom: "2px",
                 left: "2px",
-                fontSize: "9px",
+                fontFamily: BADGE_FONT,
+                fontStretch: "100%",
+                fontSize: "11px",
                 fontWeight: 700,
                 color: "white",
-                backgroundColor: "rgba(0,0,0,0.75)",
+                backgroundColor: "rgba(0,0,0,0.85)",
                 borderRadius: "3px",
-                padding: "1px 3px",
-                letterSpacing: "0.3px",
+                padding: "2px 3px",
                 lineHeight: 1
               }}>
               #{p.number}
@@ -112,13 +116,14 @@ export const PlayerCard = ({
                 position: "absolute",
                 bottom: "2px",
                 right: "2px",
-                fontSize: "9px",
+                fontFamily: BADGE_FONT,
+                fontStretch: "100%",
+                fontSize: "11px",
                 fontWeight: 700,
                 color: "white",
-                backgroundColor: "rgba(0,0,0,0.75)",
+                backgroundColor: "rgba(0,0,0,0.85)",
                 borderRadius: "3px",
-                padding: "1px 3px",
-                letterSpacing: "0.3px",
+                padding: "2px 3px",
                 lineHeight: 1
               }}>
               {p.position}
@@ -169,6 +174,7 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(22),
+                fontStretch: "100%",
                 fontWeight: 700,
                 color: isScorer ? "#00ff00" : "white",
                 lineHeight: 1,
@@ -180,7 +186,8 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(10),
-                color: "rgba(255,255,255,0.55)",
+                fontStretch: "100%",
+                color: "rgba(255,255,255,0.75)",
                 fontWeight: 600,
                 marginRight: tight ? "1px" : "3px"
               }}>
@@ -189,6 +196,7 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(18),
+                fontStretch: "100%",
                 fontWeight: 700,
                 lineHeight: 1,
                 color: isRebFlash ? "#b45cff" : "rgba(255,255,255,0.9)",
@@ -200,7 +208,8 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(10),
-                color: "rgba(255,255,255,0.55)",
+                fontStretch: "100%",
+                color: "rgba(255,255,255,0.75)",
                 fontWeight: 700
               }}>
               {tight ? "R" : "REB"}
@@ -220,6 +229,7 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(18),
+                fontStretch: "100%",
                 fontWeight: 700,
                 lineHeight: 1,
                 color: isAstFlash ? "#00ccff" : "rgba(255,255,255,0.9)",
@@ -231,7 +241,8 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(10),
-                color: "rgba(255,255,255,0.55)",
+                fontStretch: "100%",
+                color: "rgba(255,255,255,0.75)",
                 fontWeight: 600,
                 marginRight: tight ? "1px" : "3px"
               }}>
@@ -240,6 +251,7 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(18),
+                fontStretch: "100%",
                 fontWeight: 700,
                 lineHeight: 1,
                 color: fourthStat.color,
@@ -251,7 +263,8 @@ export const PlayerCard = ({
             <span
               style={{
                 fontSize: wpx(10),
-                color: "rgba(255,255,255,0.55)",
+                fontStretch: "100%",
+                color: "rgba(255,255,255,0.75)",
                 fontWeight: 700
               }}>
               {shortLabel(fourthStat.label)}
@@ -260,16 +273,8 @@ export const PlayerCard = ({
         </div>
 
         {/* Chevron */}
-        <span
-          style={{
-            fontSize: "10px",
-            color: "rgba(255,255,255,0.4)",
-            paddingRight: "4px",
-            flexShrink: 0,
-            transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
-            transition: "transform 0.2s"
-          }}>
-          ▼
+        <span style={{ paddingRight: "5px" }}>
+          <Chevron isOpen={isExpanded} />
         </span>
       </div>
 

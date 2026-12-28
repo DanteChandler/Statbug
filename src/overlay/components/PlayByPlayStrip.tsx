@@ -1,10 +1,10 @@
 import { TeamLogo } from "~shared/TeamLogo"
 
-import { formatPlayClock, gameClockLabel } from "../clock"
+import { formatPlayClock } from "../clock"
+import { Chevron } from "./Chevron"
 import { TimeoutDots } from "./TimeoutDots"
 
-// One team's score; clicking it opens the team's stats. The home side mirrors
-// the away side, so both scores sit next to the clock and play.
+// Clicking a team opens its stats. The home side mirrors the away side.
 const TeamTab = ({
   team,
   color,
@@ -41,33 +41,15 @@ const TeamTab = ({
       {team.tricode}
     </span>
     {showTimeouts && <TimeoutDots count={team.timeouts} />}
-    <span
-      style={{
-        fontSize: "8px",
-        color: "rgba(255,255,255,0.5)",
-        transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
-        transition: "transform 0.2s"
-      }}>
-      ▼
-    </span>
-    <span
-      style={{
-        [mirrored ? "marginRight" : "marginLeft"]: "auto",
-        fontSize: "22px",
-        fontWeight: 700,
-        lineHeight: 1,
-        fontVariantNumeric: "tabular-nums",
-        textShadow: "0 1px 3px rgba(0,0,0,0.6)"
-      }}>
-      {team.score}
+    <span style={{ [mirrored ? "marginRight" : "marginLeft"]: "auto" }}>
+      <Chevron isOpen={isExpanded} />
     </span>
   </div>
 )
 
-// The strip under the cards: both scores, the game clock and the latest play
+// The strip under the cards: a tab for each team, and the latest play
 export const PlayByPlayStrip = ({
   data,
-  clockSeconds,
   awayColor,
   homeColor,
   showTimeouts,
@@ -75,14 +57,12 @@ export const PlayByPlayStrip = ({
   onToggleTeam
 }: {
   data: any
-  clockSeconds: number
   awayColor: string
   homeColor: string
   showTimeouts: boolean
   expandedTeams: Set<string>
   onToggleTeam: (team: "away" | "home") => void
 }) => {
-  const clockLabel = gameClockLabel(data.gameStatus, data.period, clockSeconds)
   const playClockLabel = formatPlayClock(
     data.latestPlayClock,
     data.latestPlayPeriod
@@ -118,20 +98,23 @@ export const PlayByPlayStrip = ({
           padding: "0 8px",
           overflow: "hidden"
         }}>
-        {clockLabel && (
+        <span
+          style={{
+            color: "#ff4757",
+            fontSize: "12px",
+            fontWeight: 700,
+            flexShrink: 0
+          }}>
+          PLAY
+        </span>
+        {playClockLabel && (
           <span
             style={{
-              flexShrink: 0,
-              padding: "3px 8px",
-              borderRadius: "4px",
-              backgroundColor: "#fff",
-              color: "#15181e",
-              fontSize: "13px",
-              fontWeight: 700,
-              lineHeight: 1,
-              fontVariantNumeric: "tabular-nums"
+              fontSize: "12px",
+              color: "rgba(255,255,255,0.55)",
+              flexShrink: 0
             }}>
-            {clockLabel}
+            {playClockLabel}
           </span>
         )}
         <span
@@ -144,16 +127,6 @@ export const PlayByPlayStrip = ({
           }}>
           {data.latestPlay}
         </span>
-        {playClockLabel && (
-          <span
-            style={{
-              fontSize: "11px",
-              color: "rgba(255,255,255,0.55)",
-              flexShrink: 0
-            }}>
-            {playClockLabel}
-          </span>
-        )}
       </div>
 
       <TeamTab

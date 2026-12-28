@@ -16,7 +16,6 @@ import { useBoxscoreFeed } from "./useBoxscoreFeed"
 export const StatbugBar = () => {
   const {
     data,
-    clockSeconds,
     displayMode,
     fourthStatMode,
     statEvents,
@@ -156,7 +155,6 @@ export const StatbugBar = () => {
       {/* ── Row 2: Bottom info strip ── */}
       <PlayByPlayStrip
         data={data}
-        clockSeconds={clockSeconds}
         awayColor={awayColor}
         homeColor={homeColor}
         showTimeouts={!isCompact}

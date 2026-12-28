@@ -1,3 +1,5 @@
+import { BADGE_FONT } from "~shared/theme"
+
 import { getPlayerDetails } from "../player-card"
 import type { PlayerCardProps } from "../player-card"
 
@@ -90,12 +92,14 @@ export const CompactPlayerCard = ({
               position: "absolute",
               bottom: compactPx(1),
               left: compactPx(1),
-              fontSize: compactPx(8),
+              fontFamily: BADGE_FONT,
+              fontStretch: "100%",
+              fontSize: compactPx(10),
               fontWeight: 700,
               color: "white",
-              backgroundColor: "rgba(0,0,0,0.75)",
+              backgroundColor: "rgba(0,0,0,0.85)",
               borderRadius: "2px",
-              padding: `0 ${compactPx(2)}`,
+              padding: `${compactPx(1)} ${compactPx(2)}`,
               lineHeight: 1
             }}>
             #{p.number}
@@ -108,12 +112,14 @@ export const CompactPlayerCard = ({
               position: "absolute",
               bottom: compactPx(1),
               right: compactPx(1),
-              fontSize: compactPx(8),
+              fontFamily: BADGE_FONT,
+              fontStretch: "100%",
+              fontSize: compactPx(10),
               fontWeight: 700,
               color: "white",
-              backgroundColor: "rgba(0,0,0,0.75)",
+              backgroundColor: "rgba(0,0,0,0.85)",
               borderRadius: "2px",
-              padding: `0 ${compactPx(2)}`,
+              padding: `${compactPx(1)} ${compactPx(2)}`,
               lineHeight: 1
             }}>
             {p.position}
@@ -136,6 +142,7 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(16),
+            fontStretch: "100%",
             fontWeight: 700,
             color: isScorer ? "#00ff00" : isRebFlash ? "white" : "white",
             lineHeight: 1,
@@ -147,7 +154,8 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(8),
-            color: "rgba(255,255,255,0.5)",
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           P
@@ -155,6 +163,7 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(13),
+            fontStretch: "100%",
             fontWeight: 700,
             color: isRebFlash ? "#b45cff" : "rgba(255,255,255,0.9)",
             lineHeight: 1,
@@ -166,7 +175,8 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(8),
-            color: "rgba(255,255,255,0.5)",
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           R
@@ -188,6 +198,7 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(13),
+            fontStretch: "100%",
             fontWeight: 700,
             color: isAstFlash ? "#00ccff" : "rgba(255,255,255,0.9)",
             lineHeight: 1,
@@ -199,7 +210,8 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(8),
-            color: "rgba(255,255,255,0.5)",
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           A
@@ -207,6 +219,7 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(13),
+            fontStretch: "100%",
             fontWeight: 700,
             lineHeight: 1,
             color: fourthStat.color,
@@ -218,7 +231,8 @@ export const CompactPlayerCard = ({
         <span
           style={{
             fontSize: compactPx(8),
-            color: "rgba(255,255,255,0.5)",
+            fontStretch: "100%",
+            color: "rgba(255,255,255,0.75)",
             fontWeight: 700
           }}>
           {shortLabel(fourthStat.label)}
@@ -261,6 +275,7 @@ export const CompactPlayerCard = ({
               <span
                 style={{
                   fontSize: compactPx(13),
+                  fontStretch: "100%",
                   fontWeight: 700,
                   color: "white"
                 }}>

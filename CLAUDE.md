@@ -98,7 +98,7 @@ src/
 1. `pollTick` runs every 5s: `fetchGameData` (selected game), then `fetchFantasyData` (only in `fantasy`/`both` mode with a valid ESPN config).
 2. Both use `getBoxscore`, which de-dupes requests for 2s and stamps a shared `fetchedAt`. This keeps the bar and sidebar on the same moment, so don't bypass it.
 3. Snapshots go into `dataBuffer` and `fantasyBuffer` (max 120 each). Broadcasters run every 1s, choose one with `pickDelayed`, and send it to `overlayTargetTabId` only.
-4. The content script receives `UPDATE_BOXSCORE` and `UPDATE_FANTASY`. The same snapshot is re-sent every second, so receivers de-dupe on `fetchedAt` / `updatedAt`. Without that, the local clocks freeze.
+4. The content script receives `UPDATE_BOXSCORE` and `UPDATE_FANTASY`. The same snapshot is re-sent every second, so receivers de-dupe on `fetchedAt` / `updatedAt`. Without that, the sidebar's local clocks freeze.
 5. When the simulator stops, `RESET_BOXSCORE` and `RESET_FANTASY` clear its mock data from the bar and sidebar.
 
 Fantasy snapshots skip the TV delay on manual refresh or when no roster game is live. The ESPN roster is cached for 60s.
