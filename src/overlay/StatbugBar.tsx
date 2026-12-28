@@ -72,12 +72,20 @@ export const StatbugBar = () => {
   const streaks: Streaks = (streakEffects && data.streaks) || NO_STREAKS
   const Card = isCompact ? CompactPlayerCard : PlayerCard
 
-  const toggleTeamStats = (team: "away" | "home") =>
+  // Player details and team stats would overlap, so opening one closes the other
+  const togglePlayer = (id: string) => {
+    setExpandedPlayerId(expandedPlayerId === id ? null : id)
+    setExpandedTeamStats(new Set())
+  }
+
+  const toggleTeamStats = (team: "away" | "home") => {
+    setExpandedPlayerId(null)
     setExpandedTeamStats((prev) => {
       const next = new Set(prev)
       next.has(team) ? next.delete(team) : next.add(team)
       return next
     })
+  }
 
   const renderTeamPlayers = (players: any[], teamColor: string) =>
     players.map((p: any, i: number) => {
@@ -101,7 +109,7 @@ export const StatbugBar = () => {
           streak={streaks.players[p.id]}
           milestoneAt={milestones[p.id]}
           isExpanded={isExpanded}
-          onToggle={() => setExpandedPlayerId(isExpanded ? null : p.id)}
+          onToggle={() => togglePlayer(p.id)}
         />
       )
     })

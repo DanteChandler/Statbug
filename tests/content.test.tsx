@@ -153,6 +153,28 @@ describe("top bar content", () => {
     expect(screen.queryByText("OREB")).toBeNull()
   })
 
+  it.each([1920, 1000])(
+    "shows player details or team stats, never both, at %d px",
+    async (width) => {
+      await mount({}, width)
+      receive(boxscoreMessage())
+      const open = () => ({
+        player: screen.queryByText("MIN") !== null,
+        teams: screen.queryAllByText("BENCH").length
+      })
+      fireEvent.click(card())
+      expect(open()).toEqual({ player: true, teams: 0 })
+      fireEvent.click(screen.getByText("LAL"))
+      expect(open()).toEqual({ player: false, teams: 1 })
+      fireEvent.click(screen.getByText("BOS"))
+      expect(open()).toEqual({ player: false, teams: 2 })
+      fireEvent.click(card())
+      expect(open()).toEqual({ player: true, teams: 0 })
+      fireEvent.click(card("J. Tatum"))
+      expect(open()).toEqual({ player: true, teams: 0 })
+    }
+  )
+
   it("opens both teams' stats independently", async () => {
     await mount()
     receive(boxscoreMessage())
