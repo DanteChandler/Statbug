@@ -1,8 +1,8 @@
 {
   "name": "statbug",
   "displayName": "Statbug",
-  "version": "0.3.0",
-  "description": "Overlay live NBA player stats on the web page you choose.",
+  "version": "0.4.0",
+  "description": "Live NBA player stats and your ESPN fantasy team on top of the web page you choose. Unofficial.",
   "author": "Dante Chandler",
   "homepage": "https://github.com/DanteChandler/Statbug",
   "scripts": {
