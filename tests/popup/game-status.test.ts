@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { gameScores, gameStatusLabel } from "~popup/game-status"
+import {
+  gameScores,
+  gameStatusLabel,
+  holdBackFinals,
+  recordFinals
+} from "~popup/game-status"
 
 const game = (gameStatus: number, extra = {}) => ({
   gameStatus,
@@ -44,5 +49,35 @@ describe("gameScores", () => {
 
   it("leaves out missing scores", () => {
     expect(gameScores(game(2, { homeTeam: {} }), false)).toBeNull()
+  })
+})
+
+describe("finished games", () => {
+  const now = Date.parse("2026-12-29T03:00:00Z")
+  const final = (gameId: string, gameTimeUTC = "2026-12-29T00:30:00Z") =>
+    game(3, { gameId, gameTimeUTC })
+
+  it("remembers when each was first seen, and forgets old ones", () => {
+    expect(
+      recordFinals([final("a"), final("b"), game(2)], { a: 5, old: 1 }, now)
+    ).toEqual({ a: 5, b: now })
+  })
+
+  it("holds a new one back until the delay has passed", () => {
+    const shown = (seenAt: number) =>
+      holdBackFinals([final("a")], { a: seenAt }, 30000, now)[0]
+    expect(shown(now - 29999)).toMatchObject({ gameStatus: 2 })
+    expect(gameScores(shown(now - 29999), true)).toBeNull()
+    expect(gameStatusLabel(shown(now - 29999), true)).toBe("Live")
+    expect(shown(now - 30000)).toMatchObject({ gameStatus: 3 })
+  })
+
+  it("leaves everything alone without a delay, and old finals always", () => {
+    const games = [final("a"), final("old", "2026-12-28T00:30:00Z"), game(2)]
+    const seen = { a: now, old: now }
+    expect(holdBackFinals(games, seen, 0, now)).toEqual(games)
+    expect(holdBackFinals(games, seen, 30000, now).slice(1)).toEqual(
+      games.slice(1)
+    )
   })
 })

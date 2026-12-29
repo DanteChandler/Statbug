@@ -5,6 +5,7 @@ import { normalizeDisplayMode } from "~shared/settings"
 import type { DisplayMode } from "~shared/types"
 
 let overlayTargetTabId: number | null = null
+let hasChanged = false
 let overlayMode: DisplayMode = "statbug"
 
 export const getOverlayTab = () => overlayTargetTabId
@@ -22,8 +23,10 @@ const forgetIfClosed = (tabId: number) =>
     if (overlayTargetTabId === tabId) setOverlayTab(null)
   })
 
-// Restores the saved tab at startup. It may have been closed since.
+// Restores the saved tab at startup, unless a new one was chosen while it
+// loaded. It may have been closed since.
 export const restoreOverlayTab = (tabId: number, mode: unknown) => {
+  if (hasChanged) return
   overlayTargetTabId = tabId
   setOverlayMode(mode)
   forgetIfClosed(tabId)
@@ -40,6 +43,7 @@ export const setOverlayTab = (
   tabId: number | null,
   alsoStore: Record<string, unknown> = {}
 ) => {
+  hasChanged = true
   overlayTargetTabId = tabId
   chrome.storage.local.set({ overlayTargetTabId, ...alsoStore })
 }
@@ -51,13 +55,6 @@ export const sendToOverlay = (message: unknown) => {
   if (!tabId) return
   chrome.tabs.sendMessage(tabId, message).catch(() => forgetIfClosed(tabId))
 }
-
-// False on pages Statbug can't run on, or that need a refresh first
-export const canShowOverlay = (tabId: number): Promise<boolean> =>
-  chrome.tabs.sendMessage(tabId, { type: "PING" }).then(
-    () => true,
-    () => false
-  )
 
 export const sendModeToTab = (tabId: number, mode: string) => {
   chrome.tabs

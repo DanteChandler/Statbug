@@ -11,7 +11,7 @@ import { broadcastMain, fetchGameData, restoreGame } from "./main-feed"
 import { handleMessage } from "./message-router"
 import { restoreOverlayTab, watchOverlayTab } from "./overlay-tab"
 import { setupNbaRequestHeaders } from "./request-headers"
-import { setLatencySeconds } from "./tv-delay"
+import { restoreLatencySeconds } from "./tv-delay"
 
 setupNbaRequestHeaders()
 
@@ -21,7 +21,7 @@ try {
     ["selectedGameId", "delaySeconds", "overlayTargetTabId", "displayMode"],
     (result) => {
       if (result.selectedGameId) restoreGame(result.selectedGameId)
-      if (result.delaySeconds) setLatencySeconds(result.delaySeconds)
+      restoreLatencySeconds(result.delaySeconds)
       if (typeof result.overlayTargetTabId === "number") {
         restoreOverlayTab(result.overlayTargetTabId, result.displayMode)
       }

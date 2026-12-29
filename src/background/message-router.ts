@@ -6,6 +6,8 @@ import {
   scoreboardUrls
 } from "~nba/api"
 import { parseLeagueSchedule } from "~nba/schedule"
+import { normalizeDelaySeconds } from "~shared/delay"
+import { canShowOverlay } from "~shared/overlay-support"
 import { normalizeDisplayMode } from "~shared/settings"
 import { simulator } from "~simulator"
 
@@ -17,7 +19,6 @@ import {
 } from "./fantasy-feed"
 import { changeGame, resumeMainFeed } from "./main-feed"
 import {
-  canShowOverlay,
   clearOtherTabs,
   sendModeToTab,
   setOverlayMode,
@@ -106,7 +107,9 @@ export const handleMessage = (
       return
     case "SET_LATENCY":
       setLatencySeconds(msg.seconds)
-      chrome.storage.local.set({ delaySeconds: msg.seconds })
+      chrome.storage.local.set({
+        delaySeconds: normalizeDelaySeconds(msg.seconds)
+      })
       return
     case "SET_DISPLAY_MODE":
       setDisplayMode(msg.mode, targetTabOf(msg, sender))
