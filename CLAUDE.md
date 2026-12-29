@@ -31,7 +31,7 @@ npx prettier --check "{src,tests}/**/*.{ts,tsx}"   # format check
 
 To load it: `chrome://extensions` > Developer mode > Load unpacked > select the build folder. After reloading the extension, refresh any tab that was already open so it gets the new content script.
 
-There is no linter. CI (`.github/workflows/ci.yml`) runs the type check, tests and build on pull requests and on pushes to `main` and `dev`.
+There is no linter. Releases are uploaded to the Chrome Web Store by hand. CI (`.github/workflows/ci.yml`) runs the type check, tests and build on pull requests and on pushes to `main` and `dev`.
 
 ## Testing
 
@@ -123,7 +123,7 @@ Fantasy snapshots skip the TV delay on manual refresh, or when no roster game is
 - **Service worker lifetime:** Chrome suspends idle workers, which kills `setInterval`. The `statbug-keepalive` port (20s ping, from the overlay's tab only) and the 1-minute alarm both exist to prevent stalled polling. In-memory state is lost if the worker restarts.
 - **NBA requests:** try the CDN first, then the S3 fallback. Use `cache: "no-cache"`, not `no-store`: S3 sends about 400 KB of uncompressed play-by-play, and this skips it when nothing has changed. A `declarativeNetRequest` rule rewrites headers for the extension's own NBA requests only; keep its `initiatorDomains` restriction. A 403/404 on a boxscore usually means the game hasn't started.
 - **Permissions:** ask for as few as possible, or the Chrome Web Store may reject the update. `<all_urls>` already covers `tabs.query` by URL, `tab.url` on web pages and every API host.
-- **New API hosts:** add them to `connect-src` in the `package.json` manifest CSP as well as to host permissions if needed. Update `PRIVACY.md` when data use or permissions change.
+- **New API hosts:** add them to `connect-src` in the `package.json` manifest CSP as well as to host permissions if needed. Update `PRIVACY.md`, `README.md` and `docs/store-listing.md` when data use or permissions change.
 - **ESPN:** requests use `credentials: "include"` so private leagues work. Never read, store or log the cookies.
 - **Roster matching:** only an unknown ESPN team ID or no game on today's scoreboard may drop an active player. A missing boxscore or a name mismatch must still return a card with zero stats. Never match on surname alone; that can show a teammate's stats. If a player wrongly shows zeros because ESPN and NBA.com use different first names, add the pair to `src/fantasy/nicknames.ts`.
 - **Fullscreen:** both overlays must stay inside the `statbug-permanent-root` container, which moves into the fullscreen element.
@@ -172,11 +172,12 @@ The sidebar gets 9 mock players: 5 live, 2 upcoming, 2 final. Jokić passes othe
 What it does not cover:
 
 - NBA and ESPN fetching, roster parsing and matching, and the TV delay. While it runs, real polling is paused and mock data is sent directly to the tab.
-- Turnover flashes and a 5th foul in the top bar, team bonus, substitutions, and pre-game or final states of the main game.
+- Turnover flashes and a 5th foul in the top bar, substitutions, and pre-game or final states of the main game.
 
 To add a scenario, edit `src/simulator/script.ts`: `applySimStep` and `getClockAndPlay` for the main game, or `OTHER_LIVE_STEPS` and `buildSimFantasySnapshot` for the sidebar. If you change the number of steps, update `SIM_STEP_COUNT`.
 
 ## Other docs
 
 - `FANTASY_BRIEF.md` is the original spec for the fantasy feature. All four phases are implemented. Where it differs from the code, the code is right.
-- `README.md` is partly out of date (display modes, project structure, permissions, version). Check the code before relying on it.
+- `README.md` is for users and new developers. Keep it in step with features, permissions and the streak thresholds.
+- `docs/store-listing.md` has the text for each field of the Chrome Web Store dashboard. Update it for each release.

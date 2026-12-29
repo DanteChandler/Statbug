@@ -1,8 +1,8 @@
 # Privacy Policy
 
-Effective date: December 28, 2026
+Effective date: December 29, 2026
 
-Statbug is a Chrome extension that overlays live NBA player and team stats on the browser tab selected by the user. It includes an optional ESPN Fantasy Basketball sidebar.
+Statbug is a Chrome extension that overlays live NBA player and team stats on the browser tab selected by the user. It includes an optional ESPN Fantasy Basketball sidebar. It is an unofficial fan project, not affiliated with the NBA or ESPN.
 
 ## Data Collection
 
@@ -42,18 +42,20 @@ Statbug fetches public NBA data, including scoreboards, box scores, play-by-play
 - `cdn.nba.com`
 - `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com`
 
-As with any web request, these services receive standard information such as your IP address.
+It requests this data when you open the popup and while the overlay is on.
+
+As with any web request, these services receive standard information such as your IP address. The overlay's logos and player photos load as part of the page you are on, so your browser may also tell `cdn.nba.com` which site that is (for example `https://example.com`).
 
 ## Website Access
 
-Statbug asks for access to web pages so it can draw the overlay on the tab selected by the user, including streaming or sports websites. The extension does not collect or transmit page contents.
+Statbug asks for access to web pages so it can draw the overlay on the tab selected by the user, including streaming or sports websites. The extension does not read, collect or transmit page contents.
 
 ## Chrome Permissions
 
 Statbug uses:
 
 - `storage` to save the data listed above.
-- `alarms` to keep live updates running in the background.
+- `alarms` to restart live updates if Chrome suspends the extension.
 - `declarativeNetRequest` to adjust request headers on NBA data requests so that they work reliably.
 - `<all_urls>` so the overlay can appear on the user-selected web page, and to request NBA data and your ESPN fantasy roster.
 
