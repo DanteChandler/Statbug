@@ -1,0 +1,466 @@
+/* The scoreboard carries the team colors; everything under it stays neutral.
+   Red only ever means live or something went wrong. */
+:root {
+  --bg: #1a1b1e;
+  --well: #0f1012;
+  --raised: #34363c;
+  --line: #303237;
+  --text: #f1f1f2;
+  --muted: #a6a8ae;
+  --red: #ff6464;
+  --condensed: "Bahnschrift", "DIN Condensed", "Avenir Next Condensed",
+    "Roboto Condensed", "Arial Narrow", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 360px;
+  height: 600px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    13px/1.4 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+
+.popup * {
+  box-sizing: border-box;
+}
+
+.popup button,
+.popup input {
+  color: inherit;
+  font: inherit;
+}
+
+.popup button {
+  border: 0;
+  cursor: pointer;
+}
+
+.popup :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.popup p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--red);
+}
+
+/* Scoreboard */
+.scoreboard {
+  padding: 14px 16px 0;
+}
+
+.scoreboard.with-game {
+  padding-bottom: 12px;
+  background: linear-gradient(
+    100deg in oklab,
+    var(--away, #44474e) 15%,
+    var(--home, #44474e) 85%
+  );
+  color: #fff;
+}
+
+.scoreboard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  margin-bottom: 8px;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: default;
+  user-select: none;
+}
+
+.title h1 {
+  margin: 0;
+  font: 700 22px/1 var(--condensed);
+  font-stretch: 75%;
+}
+
+.title span {
+  font-size: 12px;
+}
+
+.clock {
+  padding: 3px 10px;
+  border-radius: 5px;
+  background: #fff;
+  color: #15181e;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.matchup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 66px;
+}
+
+/* A soft light behind the logo, for logos close to the team color */
+.matchup .logo {
+  border-radius: 50%;
+  background: radial-gradient(rgb(255 255 255 / 0.3), transparent 70%);
+}
+
+.side {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.side.home {
+  text-align: right;
+}
+
+.side strong {
+  display: block;
+  font: 700 46px/1 var(--condensed);
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display mode, and the simulator for developers */
+.controls {
+  padding: 12px 16px 0;
+}
+
+.popup .problem {
+  margin: 10px 0 0;
+}
+
+.segments {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--well);
+}
+
+.popup .segments button {
+  flex: 1;
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.popup .segments button:hover {
+  color: var(--text);
+}
+
+.popup .segments button[aria-pressed="true"] {
+  background: var(--raised);
+  color: #fff;
+}
+
+.simulator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 20px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.popup .tabs button {
+  margin-bottom: -1px;
+  padding: 10px 0 8px;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.popup .tabs button:hover {
+  color: var(--text);
+}
+
+.popup .tabs button[aria-selected="true"] {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  scrollbar-color: var(--raised) transparent;
+  scrollbar-width: thin;
+}
+
+/* Buttons and fields */
+.popup .button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.popup .button:hover {
+  background: #44474e;
+}
+
+.popup .notice {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.popup .field {
+  border: 1px solid #55585f;
+  border-radius: 6px;
+  background: var(--well);
+}
+
+/* Games: rows run to the popup's edges */
+.games {
+  margin: -14px -16px;
+}
+
+.notice + .games {
+  margin-top: 0;
+}
+
+.popup .game {
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+}
+
+.popup .game:hover {
+  background: #26272b;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 26px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.team.lost {
+  color: var(--muted);
+}
+
+.team .score {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.status.live {
+  color: var(--red);
+}
+
+/* TV delay, pinned under the games */
+.delay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.delay label,
+.delay .label {
+  flex: 1;
+  font-weight: 600;
+}
+
+.delay label span,
+.delay .label span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.popup .delay input {
+  width: 58px;
+  padding: 5px;
+  text-align: center;
+}
+
+.popup .delay .button {
+  min-width: 68px;
+  background: var(--text);
+  color: var(--well);
+}
+
+.popup .delay .button:hover {
+  background: #fff;
+}
+
+/* Streak effects sit right above the TV delay */
+.streaks {
+  padding-bottom: 0;
+}
+
+.streaks + .delay {
+  border-top: 0;
+}
+
+.streaks .segments {
+  width: 134px;
+}
+
+/* Fantasy */
+.setting + .setting {
+  margin-top: 24px;
+}
+
+.setting h2,
+.day-games h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.setting .muted {
+  margin-bottom: 10px;
+}
+
+.popup .setting .field {
+  width: 100%;
+  padding: 8px 10px;
+}
+
+.setting .result {
+  margin-top: 8px;
+}
+
+/* Schedule */
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.weekday {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.popup .day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0;
+  border-radius: 4px;
+  background: #202125;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.day span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.popup .day.has-games {
+  background: #2c2e33;
+  color: var(--text);
+}
+
+.popup .day:hover {
+  background: #3d4047;
+}
+
+.popup .day.today {
+  box-shadow: inset 0 0 0 2px var(--muted);
+}
+
+.popup .day[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--well);
+}
+
+.day small {
+  font-size: 10px;
+  letter-spacing: -0.25px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.day-games {
+  margin-top: 12px;
+}
+
+.scheduled {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.scheduled .muted {
+  font-weight: 400;
+}
+
+.scheduled .status {
+  margin-left: auto;
+}

@@ -1,160 +1,133 @@
 # Statbug
 
-Statbug is a Chrome extension that overlays live NBA player stats on top of the web page you choose, such as a streaming tab or sports page. It is built with Plasmo and React.
+Statbug is a Chrome extension that shows live NBA stats on top of the web page you choose, such as the tab you're streaming a game in. It can also show your ESPN Fantasy Basketball team in a sidebar.
 
-The extension currently has two display modes:
+[Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/fcjhddblmkpdlknemkonogpbgmkeggle)
 
-- Off
-- Statbug
+Statbug is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by the NBA, its teams or ESPN. Team names, logos and player photos belong to their owners.
+
+## Display modes
+
+| Mode    | What it shows                               |
+| ------- | ------------------------------------------- |
+| Off     | Nothing                                     |
+| Statbug | The top bar, for one game you pick          |
+| Fantasy | The sidebar, with your ESPN team's players  |
+| Both    | The top bar, with the sidebar underneath it |
+
+The overlay is on in one tab at a time. It also works in fullscreen.
 
 ## Features
 
-### Statbug Overlay
+### Top bar
 
-Statbug shows a top-screen roster bar with the 10 players currently on the court.
+The top bar shows the 10 players on court. Each card has the player's photo, name, jersey number, position, points, rebounds, assists and a fourth stat.
 
-For each player, it shows:
+- **Fourth stat:** personal fouls by default, or fantasy points. Blocks, steals and turnovers take over this slot for 10 seconds when they happen. So do 4th and 5th fouls, or every foul if the slot shows fantasy points.
+- **Full stat line:** click a player for minutes, shooting, offensive rebounds, steals, blocks, turnovers and plus/minus.
+- **Team stats:** click a team in the strip under the cards.
+- **Latest play:** shown in the middle of the strip, with timeouts left beside each team in wide windows.
+- **Flashes:** scoring, rebounds and assists each have their own animation.
 
-- Headshot
-- Name
-- Jersey number and position
-- Points, rebounds, assists, and personal fouls
-- Foul danger states
-- Click-to-expand full player stats: minutes, FG, 3PT, FT, OREB, STL, BLK, TO, and plus/minus
+Below 1300px wide, the bar switches to a compact layout that suits split-screen viewing.
 
-The bottom strip includes:
+### Streaks
 
-- Away and home team tabs
-- Timeout dots
-- Foul/bonus status
-- Live play-by-play
-- Expandable team stats drawers
+Teams and players catch fire when they're hot and frost over when they're cold. You can turn this off in the popup.
 
-### Any-Site Overlay Targeting
+|        | Hot                                                               | Cold                                            |
+| ------ | ----------------------------------------------------------------- | ----------------------------------------------- |
+| Team   | A 10-0 run, with a faint glow from 8-0                            | 7 straight misses, or 3 minutes without a point |
+| Player | 3 baskets within 3 minutes, or 5 in a row over any length of time | 5 straight misses                               |
 
-The content script is available on regular web pages, and the popup targets the active tab when Statbug is enabled. That means you can open a streaming site, sports site, or other normal web page, click the extension icon from that tab, and enable Statbug there.
+Times are game clock. Free throws count towards a team's run, but not towards a player's streak or a team's misses.
 
-Only the selected target tab receives live overlay updates. Other open tabs are turned off so split-screen browsing does not show duplicate overlays.
+### Fantasy sidebar
 
-Chrome does not allow extensions to inject into every page type. Pages such as `chrome://`, Chrome Web Store, extension pages, and some browser-controlled pages cannot host the overlay.
+Paste your ESPN team URL into the popup's Fantasy tab, then choose Fantasy or Both. The sidebar lists the players in your active lineup who have a game today, with their fantasy points, points, rebounds, assists and game clock. Live games come first, then upcoming games, then finished ones. Bench and IR players are left out.
 
-### Compact Layout
+- Private leagues work if you're signed in to ESPN in the same Chrome profile.
+- Fantasy points use ESPN's standard points scoring. If your league has custom scoring, the totals will differ from ESPN's.
+- The ↻ button updates the sidebar straight away. It skips the TV delay, so it can show you a spoiler.
 
-Statbug switches to a compact vertical card layout on narrower windows. Compact mode uses fluid sizing so player names, stat numbers, labels, badges, headshots, and expanded stat drawers scale with the window width.
+### TV delay
 
-This is intended for split-screen viewing.
+Set how many seconds your stream is behind live, up to 120. Statbug holds its stats back to match, and the popup hides live scores and results that have only just come in.
 
-### Animations
+### Schedule
 
-- Scoring highlights the player/team.
-- Rebounds flash purple.
-- Assists flash blue.
-- Blocks, steals, turnovers, and foul-danger events temporarily rotate into the fourth stat slot.
+The popup's Schedule tab is a monthly calendar of NBA games. Click a day to see its games and start times in your time zone.
 
-### TV Delay Sync
+## How to use
 
-The popup includes a TV delay setting. Set the number of seconds your stream is behind live action, and Statbug will delay displayed data to better match your broadcast.
+1. Open the page you're watching on.
+2. Click the Statbug icon and pick a game in the Games tab.
+3. Choose Statbug or Both. For Fantasy or Both, add your ESPN team URL in the Fantasy tab.
+4. Set a TV delay if your stream is behind, and click Save.
 
-## Developer Setup
+To move Statbug to another tab, open the popup from that tab and choose a mode there.
 
-### Prerequisites
+If the popup says to refresh the page, the page was already open when Statbug was installed or updated. Chrome doesn't let extensions run on some pages, including `chrome://` pages and the Chrome Web Store.
 
-- Node.js v18 or higher
-- npm
-- Google Chrome
+## Data sources
 
-### Install
+| Source                                               | Used for                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| `cdn.nba.com`                                        | Today's games, box scores, play-by-play, schedule, logos and photos |
+| `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com` | Fallback for the same data, except logos and photos                 |
+| `lm-api-reads.fantasy.espn.com`                      | Your ESPN roster, only if you set up the sidebar                    |
+
+While the overlay is on, Statbug checks for new game data every 5 seconds. There is no Statbug server.
+
+## Permissions and privacy
+
+| Permission              | Why it is needed                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `storage`               | Saves your settings on your computer                                                                |
+| `alarms`                | Restarts live updates if Chrome suspends the extension                                              |
+| `declarativeNetRequest` | Changes the headers on Statbug's own NBA data requests, which the NBA's server can otherwise reject |
+| `<all_urls>`            | Lets the overlay appear on whichever site you watch on, and lets Statbug request NBA and ESPN data  |
+
+Statbug has no analytics or ads, and sends nothing to the developer. Its use of information complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. See the [privacy policy](./PRIVACY.md) for details.
+
+## Development
+
+You need Node.js (CI uses version 24), npm and Chrome.
 
 ```bash
 git clone https://github.com/DanteChandler/Statbug.git
 cd Statbug
 npm install
-```
-
-### Development Build
-
-```bash
 npm run dev
 ```
 
-Plasmo outputs the development extension to:
+Then load it in Chrome:
+
+1. Open `chrome://extensions` and turn on Developer mode.
+2. Click Load unpacked and choose `build/chrome-mv3-dev`.
+
+| Command             | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `npm run dev`       | Builds to `build/chrome-mv3-dev` and rebuilds on changes  |
+| `npm run build`     | Production build, to `build/chrome-mv3-prod`              |
+| `npm run package`   | Zips the production build, to `build/chrome-mv3-prod.zip` |
+| `npm run typecheck` | Type check                                                |
+| `npm test`          | Runs all tests                                            |
+
+To try Statbug when no games are on, use the simulator. It plays a scripted Lakers at Celtics 4th quarter. Its card always shows in the popup of a development build. In a production build, click the Statbug title in the popup 5 times to show it.
 
 ```text
-build/chrome-mv3-dev
+src/
+├── content.tsx    # content script entry
+├── background/    # service worker: data fetching, TV delay, which tab has the overlay
+├── overlay/       # top bar and streak effects
+├── fantasy/       # sidebar, ESPN roster and fantasy scoring
+├── popup/         # game picker, settings and schedule
+├── nba/           # NBA data fetching, parsing and streaks
+├── simulator/     # scripted game for testing
+└── shared/        # settings, types and TV delay
+tests/             # Vitest tests, mirroring src/
+docs/              # Chrome Web Store text
 ```
 
-Load it in Chrome:
-
-1. Open `chrome://extensions`
-2. Enable Developer mode
-3. Click Load unpacked
-4. Select `build/chrome-mv3-dev`
-
-### Production Build
-
-```bash
-npm run build
-```
-
-Plasmo outputs the production extension to:
-
-```text
-build/chrome-mv3-prod
-```
-
-## How To Use
-
-1. Open the website where you want Statbug to appear.
-2. Click the Statbug extension icon while that tab is active.
-3. Select an NBA game from the popup.
-4. Choose Statbug.
-5. Set TV delay if needed.
-6. Click players in the Statbug bar to expand their full stats.
-7. Click team tabs to expand team stats.
-
-To move Statbug to a different tab, open the popup from that tab and choose Statbug again.
-
-## Project Structure
-
-```text
-nba-scorebug/
-├── background.ts      # Service worker: data fetching, tab targeting, delay buffer
-├── content.tsx        # Statbug overlay UI injected into web pages
-├── popup.tsx          # Extension popup: game selector, mode toggle, schedule calendar
-├── simulator.ts       # Offline live game simulation engine (developer testing)
-├── assets/            # Extension icons
-├── package.json
-└── tsconfig.json
-```
-
-## Data Sources
-
-Statbug uses NBA's public live data JSON endpoints. It first tries NBA's CDN, then falls back to NBA's mediaops S3 source if the CDN rejects extension-origin requests.
-
-| Endpoint                                                              | Used for                         |
-| --------------------------------------------------------------------- | -------------------------------- |
-| `cdn.nba.com/.../todaysScoreboard_00.json`                            | Today's game list                |
-| `cdn.nba.com/.../boxscore_{gameId}.json`                              | Live scores, player stats, clock |
-| `cdn.nba.com/.../playbyplay_{gameId}.json`                            | Live play descriptions           |
-| `nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA/liveData/...` | Fallback live data source        |
-
-The background service worker polls live game data every 5 seconds, stores a short delay buffer, and sends updates only to the selected overlay tab.
-
-## Permissions
-
-Statbug requests these Chrome permissions:
-
-| Permission              | Why it is needed                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `storage`               | Saves selected game, display mode, TV delay, and selected target tab locally.                                       |
-| `tabs`                  | Finds the active tab chosen by the user and sends the overlay only to that tab.                                     |
-| `declarativeNetRequest` | Adjusts NBA data requests so the public NBA endpoints respond reliably from an extension context.                   |
-| `<all_urls>`            | Allows Statbug to draw its overlay on the normal web page selected by the user, such as a streaming or sports site. |
-
-Statbug does not collect analytics, sell user data, or profile browsing activity.
-
-See [PRIVACY.md](./PRIVACY.md) for the full privacy policy.
-
-## Release
-
-Current version: `0.2.2`
+[CLAUDE.md](./CLAUDE.md) covers the architecture in more depth. Releases are uploaded to the Chrome Web Store by hand, using the text in [docs/store-listing.md](./docs/store-listing.md).
