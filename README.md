@@ -129,5 +129,3 @@ src/
 tests/             # Vitest tests, mirroring src/
 docs/              # Chrome Web Store text
 ```
-
-[CLAUDE.md](./CLAUDE.md) covers the architecture in more depth. Releases are uploaded to the Chrome Web Store by hand, using the text in [docs/store-listing.md](./docs/store-listing.md).
